@@ -103,7 +103,8 @@ private struct PosterBar: View {
     private func label(_ look: BarLook) -> some View {
         switch bar.label {
         case .blank:
-            EmptyView()
+            // Not EmptyView, which would drop the bar's fill and outline with it
+            Color.clear
         case .compact(let title, let subtitle):
             CompactLabel(title: title, subtitle: subtitle).foregroundStyle(look.text)
         case .text(let title, let subtitle):
