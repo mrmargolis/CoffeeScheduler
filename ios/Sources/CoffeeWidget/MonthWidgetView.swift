@@ -26,7 +26,8 @@ struct MonthWidgetView: View {
     }
 
     private func grid(month: String, isLarge: Bool) -> some View {
-        let weeks = MonthGrid.weeks(ofMonth: month)
+        let events = entry.snapshot?.events ?? []
+        let layout = MonthLabels.layout(events: events, month: month, keepsBrewedApart: true)
         return VStack(spacing: 0) {
             header(isLarge: isLarge)
             HStack(spacing: 0) {
@@ -38,15 +39,17 @@ struct MonthWidgetView: View {
             .foregroundStyle(Palette.text3)
             .padding(.bottom, isLarge ? 4 : 2)
 
-            ForEach(weeks, id: \.self) { monday in
+            ForEach(layout.weeks, id: \.monday) { week in
                 Palette.weekLine.frame(height: 1)
                 WidgetWeek(
-                    monday: monday, month: month, today: entry.today,
-                    segments: MonthGrid.segments(entry.snapshot?.events ?? [], week: monday),
+                    monday: week.monday, month: month, today: entry.today,
+                    // The medium widget splits a shared day's box between its
+                    // bags, so it keeps a day per bag there rather than long bars
+                    bars: isLarge
+                        ? week.bars
+                        : MonthGrid.segments(events, week: week.monday).map { MonthLabels.Bar(segment: $0, label: .blank) },
                     colors: entry.snapshot?.roasterColors ?? [:],
-                    isLarge: isLarge,
-                    // A bag running on from last month still needs its name
-                    labelsContinuations: monday == weeks.first
+                    isLarge: isLarge
                 )
             }
         }
@@ -105,10 +108,11 @@ private struct WidgetWeek: View {
     let monday: String
     let month: String
     let today: String
-    let segments: [MonthGrid.Segment]
+    let bars: [MonthLabels.Bar]
     let colors: [String: String]
     let isLarge: Bool
-    let labelsContinuations: Bool
+
+    private var segments: [MonthGrid.Segment] { bars.map(\.segment) }
 
     private static let largeDateHeight: CGFloat = 19
     private static let largeLaneHeight: CGFloat = 16
@@ -146,11 +150,12 @@ private struct WidgetWeek: View {
             // A squeezed bar is too short for its name
             let fitsTitles = isLarge && largeLaneHeight(height: height) >= 13
             ZStack(alignment: .topLeading) {
-                ForEach(segments, id: \.self) { segment in
+                ForEach(bars, id: \.self) { bar in
+                    let segment = bar.segment
                     let rect = frame(segment, column: column, height: height)
                     WidgetBar(
                         segment: segment, color: color(segment.event), isLarge: isLarge,
-                        showsTitle: fitsTitles && (segment.isStart || labelsContinuations)
+                        showsTitle: fitsTitles && bar.label != .blank
                     )
                     .frame(width: rect.width, height: rect.height)
                     .offset(x: rect.minX, y: rect.minY)

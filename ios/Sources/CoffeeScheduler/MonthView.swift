@@ -18,6 +18,8 @@ struct MonthView: View {
         let events = MonthGrid.joined(
             CalendarSpans.events(schedule: model.schedule, skipRanges: model.skipRanges, overrides: model.consumptionOverrides)
         )
+        // Brewed days are drawn solid and projected ones outlined, so they stay separate bars
+        let layout = MonthLabels.layout(events: events, month: month, keepsBrewedApart: true)
         let days = Dictionary(model.schedule.map { ($0.date, $0) }, uniquingKeysWith: { a, _ in a })
 
         VStack(spacing: 0) {
@@ -31,14 +33,10 @@ struct MonthView: View {
             .foregroundStyle(Theme.text3)
             .padding(.vertical, 6)
 
-            ForEach(weeks, id: \.self) { monday in
+            ForEach(layout.weeks, id: \.monday) { week in
                 Theme.weekLine.frame(height: 1)
                 WeekRow(
-                    monday: monday, month: month,
-                    segments: MonthGrid.segments(events, week: monday),
-                    days: days,
-                    // A bag running on from last month still needs its name
-                    labelsContinuations: monday == weeks.first,
+                    monday: week.monday, month: month, bars: week.bars, days: days,
                     openBean: openBean, openDay: openDay
                 )
             }
@@ -78,17 +76,14 @@ struct MonthView: View {
 
     private var firstMonth: String { model.schedule.first.map { DateUtils.firstOfMonth($0.date) } ?? month }
     private var lastMonth: String { model.schedule.last.map { DateUtils.firstOfMonth($0.date) } ?? month }
-
-    private var weeks: [String] { MonthGrid.weeks(ofMonth: month) }
 }
 
 private struct WeekRow: View {
     @Environment(AppModel.self) private var model
     let monday: String
     let month: String
-    let segments: [MonthGrid.Segment]
+    let bars: [MonthLabels.Bar]
     let days: [String: ScheduleDay]
-    let labelsContinuations: Bool
     let openBean: (String) -> Void
     let openDay: (String) -> Void
 
@@ -99,7 +94,7 @@ private struct WeekRow: View {
     private static let overrideHeight: CGFloat = 12
 
     var body: some View {
-        let lanes = max(1, (segments.map(\.lane).max() ?? -1) + 1)
+        let lanes = max(1, (bars.map(\.segment.lane).max() ?? -1) + 1)
         let dates = (0..<7).map { DateUtils.addDays(monday, $0) }
         let hasOverride = dates.contains { overrideLabel($0) != nil }
         GeometryReader { geometry in
@@ -110,13 +105,14 @@ private struct WeekRow: View {
                         cell(date).frame(width: column)
                     }
                 }
-                ForEach(segments, id: \.self) { segment in
+                ForEach(bars, id: \.self) { bar in
+                    let segment = bar.segment
                     // A gap at each end the span really ends on; flush where it runs on
                     let lead: CGFloat = segment.isStart ? 2 : 0
                     let trail: CGFloat = segment.isEnd ? 2 : 0
                     MonthBar(
                         segment: segment, color: color(segment.event),
-                        showsTitle: segment.isStart || labelsContinuations, openBean: openBean
+                        showsTitle: bar.label != .blank, openBean: openBean
                     )
                     .frame(
                         width: max(0, column * CGFloat(segment.endColumn - segment.startColumn + 1) - lead - trail),
@@ -220,12 +216,8 @@ private struct MonthBar: View {
     }
 
     private var face: some View {
-        let lead: CGFloat = segment.isStart ? 5 : 0
-        let trail: CGFloat = segment.isEnd ? 5 : 0
-        let shape = UnevenRoundedRectangle(
-            topLeadingRadius: lead, bottomLeadingRadius: lead, bottomTrailingRadius: trail, topTrailingRadius: trail
-        )
-        let look = self.look
+        let shape = BarLook.shape(segment, radius: 5)
+        let look = BarLook(segment.event, color: color, isStart: segment.isStart)
         // One day's cell fits only the start of a name, as on the widget: less inset leaves it more letters
         let isShort = segment.startColumn == segment.endColumn
         return Text(showsTitle ? segment.event.title : "")
@@ -238,27 +230,49 @@ private struct MonthBar: View {
             .overlay(shape.strokeBorder(look.stroke, style: look.isDashed ? Theme.dash : StrokeStyle(lineWidth: 1)))
             .contentShape(Rectangle())
     }
+}
 
-    private struct Look {
-        let fill: Color
-        let stroke: Color
-        let text: Color
-        var isDashed = false
-    }
+/// How a span is drawn, on the screen and on the poster alike.
+struct BarLook {
+    let fill: Color
+    let stroke: Color
+    let text: Color
+    let isDashed: Bool
 
-    private var look: Look {
-        let event = segment.event
+    /// `color` is the roaster's, for a bag; `isStart` whether this part
+    /// begins the span, where an early start is flagged. `fillsProjected`
+    /// draws days still to come as solid as brewed ones, as the poster does.
+    init(_ event: CalendarEvent, color: Color, isStart: Bool, fillsProjected: Bool = false) {
         switch event.kind {
         case .skip:
-            return Look(fill: .clear, stroke: Theme.dim, text: Theme.text2, isDashed: true)
+            self.init(fill: .clear, stroke: Theme.dim, text: Theme.text2, isDashed: true)
         case .gap:
-            return Look(fill: Theme.gap.opacity(0.14), stroke: Theme.gap, text: Theme.gapText, isDashed: true)
+            self.init(fill: Theme.gap.opacity(0.14), stroke: Theme.gap, text: Theme.gapText, isDashed: true)
         default:
             // Brewed days are solid; projected ones tinted and outlined
             // The roaster colours are light, so a solid bar takes dark text
-            if event.isActual { return Look(fill: color, stroke: .clear, text: Theme.ground) }
-            let isEarly = event.daysEarly > 0 && segment.isStart
-            return Look(fill: color.opacity(0.2), stroke: color, text: isEarly ? Theme.accent : Theme.text)
+            if event.isActual || fillsProjected {
+                self.init(fill: color, stroke: .clear, text: Theme.ground)
+            } else {
+                let isEarly = event.daysEarly > 0 && isStart
+                self.init(fill: color.opacity(0.2), stroke: color, text: isEarly ? Theme.accent : Theme.text)
+            }
         }
+    }
+
+    private init(fill: Color, stroke: Color, text: Color, isDashed: Bool = false) {
+        self.fill = fill
+        self.stroke = stroke
+        self.text = text
+        self.isDashed = isDashed
+    }
+
+    /// The bar's shape: rounded only at the ends the span really ends on.
+    static func shape(_ segment: MonthGrid.Segment, radius: CGFloat) -> UnevenRoundedRectangle {
+        let lead = segment.isStart ? radius : 0
+        let trail = segment.isEnd ? radius : 0
+        return UnevenRoundedRectangle(
+            topLeadingRadius: lead, bottomLeadingRadius: lead, bottomTrailingRadius: trail, topTrailingRadius: trail
+        )
     }
 }
