@@ -19,6 +19,8 @@ public struct CalendarEvent: Hashable, Sendable, Codable {
     public var isActual: Bool = false
     /// > 0 when the bag was scheduled before it finished resting.
     public var daysEarly: Int = 0
+    /// A bag's grams over the span, which `meta` shows rounded.
+    public var grams: Double?
 
     public var beanID: String? {
         if case .bean(let id, _) = kind { return id }
@@ -76,7 +78,8 @@ public enum CalendarSpans {
         var event: CalendarEvent {
             CalendarEvent(
                 kind: .bean(id: beanID, roaster: roaster), title: name, start: start, end: end,
-                meta: "\(days) d · \(Int(totalGrams.rounded())) g", isActual: isActual, daysEarly: daysEarly
+                meta: "\(days) d · \(Int(totalGrams.rounded())) g", isActual: isActual, daysEarly: daysEarly,
+                grams: totalGrams
             )
         }
     }
@@ -100,7 +103,8 @@ public enum CalendarSpans {
                 events += day.consumptions.map { c in
                     CalendarEvent(
                         kind: .bean(id: c.beanID, roaster: c.roaster), title: c.beanName, start: day.date, end: next,
-                        meta: "\(Int(c.grams.rounded())) g", isActual: day.isActual, daysEarly: c.daysEarly ?? 0
+                        meta: "\(Int(c.grams.rounded())) g", isActual: day.isActual, daysEarly: c.daysEarly ?? 0,
+                        grams: c.grams
                     )
                 }
                 return

@@ -29,6 +29,7 @@ final class ScreenshotTests: XCTestCase {
         let pictures: [(String, ScheduleSnapshot.Subject)] = [
             ("14-share-month", .month("2026-10-01")),
             ("14-share-month-bags", .bags("2026-10-01")),
+            ("14-share-month-poster", .poster("2026-10-01")),
             ("15-share-day", .day("2026-10-14")),
             ("16-share-skipped-day", .day("2026-10-17")),
         ]
@@ -36,7 +37,7 @@ final class ScreenshotTests: XCTestCase {
         for (name, subject) in pictures {
             let data = try ScheduleSnapshot(subject, model: model).png()
             let image = try XCTUnwrap(UIImage(data: data))
-            // Drawn at 3x, and tall enough to hold more than its heading
+            // Drawn at 2x or 3x, and tall enough to hold more than its heading
             XCTAssertGreaterThan(image.size.width, 1000, name)
             XCTAssertGreaterThan(image.size.height, 400, name)
             // 3 wide by 4 tall, to post to Instagram as it is

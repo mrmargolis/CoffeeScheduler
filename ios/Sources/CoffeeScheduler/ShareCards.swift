@@ -12,10 +12,14 @@ struct ScheduleSnapshot {
         /// month given.
         case bags(String)
         case day(String)
+        /// The month as a poster, the first of the month given.
+        case poster(String)
     }
 
     /// An iPhone's width in points, so the picture reads like the screen.
     static let width: CGFloat = 393
+    /// The poster's width: roomier, and at 2x exactly an Instagram post's 1080 pixels.
+    static let posterWidth: CGFloat = 540
 
     let subject: Subject
     let model: AppModel
@@ -27,7 +31,7 @@ struct ScheduleSnapshot {
         self.subject = subject
         self.model = model
         switch subject {
-        case .month(let month), .bags(let month): title = Format.monthTitle(month)
+        case .month(let month), .bags(let month), .poster(let month): title = Format.monthTitle(month)
         case .day(let date): title = Format.longDay(date)
         }
     }
@@ -38,14 +42,14 @@ struct ScheduleSnapshot {
     @MainActor
     func image() throws -> UIImage {
         let renderer = ImageRenderer(content: card)
-        renderer.scale = 3
+        renderer.scale = scale
         guard let card = renderer.uiImage else { throw CocoaError(.fileWriteUnknown) }
         let canvas = SharePicture.canvas(width: card.size.width, height: card.size.height)
-        // Whole points wide, so at 3x the pixels are exactly 3:4
-        let width = canvas.width.rounded(.up)
+        // A multiple of 3 points wide, so the height is whole points and the pixels exactly 3:4
+        let width = (canvas.width / 3).rounded(.up) * 3
         let size = CGSize(width: width, height: width / SharePicture.aspect)
         let format = UIGraphicsImageRendererFormat()
-        format.scale = 3
+        format.scale = scale
         format.opaque = true
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             UIColor(Theme.ground).setFill()
@@ -60,6 +64,12 @@ struct ScheduleSnapshot {
         return data
     }
 
+    private var isPoster: Bool {
+        if case .poster = subject { true } else { false }
+    }
+
+    private var scale: CGFloat { isPoster ? 2 : 3 }
+
     private var eyebrow: String {
         if case .bags = subject { "Coffee bags" } else { "Coffee schedule" }
     }
@@ -72,10 +82,11 @@ struct ScheduleSnapshot {
             case .month(let month): MonthPicture(month: month)
             case .bags(let month): BagsPicture(month: month)
             case .day(let date): DayPicture(date: date)
+            case .poster(let month): MonthPosterPicture(month: month)
             }
         }
         .padding(20)
-        .frame(width: Self.width)
+        .frame(width: isPoster ? Self.posterWidth : Self.width)
         .background(Theme.ground)
         .foregroundStyle(Theme.text)
         .environment(model)
@@ -129,7 +140,8 @@ private struct DayPicture: View {
 }
 
 /// The share button for a month or a day: the usual arrow out of a box. A
-/// month shares two pictures, its grid and then its bags, to post together.
+/// month offers its poster, or the compact pair: its grid and then its
+/// bags, to post together.
 /// They're handed to the share sheet as images, so it offers Save Image.
 struct ShareScheduleLink: View {
     @Environment(AppModel.self) private var model
@@ -138,37 +150,55 @@ struct ShareScheduleLink: View {
 
     var body: some View {
         let snapshot = ScheduleSnapshot(subject, model: model)
-        Button {
-            share(snapshot)
-        } label: {
-            Group {
-                if drawing {
-                    ProgressView()
-                } else {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
+        Group {
+            if case .month(let month) = subject {
+                Menu {
+                    Button("Poster", systemImage: "rectangle.portrait") {
+                        share([ScheduleSnapshot(.poster(month), model: model)])
+                    }
+                    Button("Compact", systemImage: "calendar") { share(compact(snapshot)) }
+                } label: {
+                    icon
+                }
+            } else {
+                Button {
+                    share([snapshot])
+                } label: {
+                    icon
                 }
             }
-            .frame(width: 44, height: 44)
-            .contentShape(Rectangle())
         }
         .disabled(drawing)
         .accessibilityLabel("Share \(snapshot.title)")
     }
 
-    private func share(_ snapshot: ScheduleSnapshot) {
+    private var icon: some View {
+        Group {
+            if drawing {
+                ProgressView()
+            } else {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+            }
+        }
+        .frame(width: 44, height: 44)
+        .contentShape(Rectangle())
+    }
+
+    private func share(_ snapshots: [ScheduleSnapshot]) {
         drawing = true
         Task {
             // Shows the spinner before the drawing holds up the screen
             try? await Task.sleep(for: .milliseconds(50))
-            let images = pictures(snapshot).compactMap { try? $0.image() }
+            let images = snapshots.compactMap { try? $0.image() }
             drawing = false
             if !images.isEmpty { ShareSheet.present(images) }
         }
     }
 
-    private func pictures(_ snapshot: ScheduleSnapshot) -> [ScheduleSnapshot] {
+    /// The month's grid, then its bags when there are any.
+    private func compact(_ snapshot: ScheduleSnapshot) -> [ScheduleSnapshot] {
         guard case .month(let month) = subject, !model.bagRuns(inMonth: month).isEmpty else { return [snapshot] }
         return [snapshot, ScheduleSnapshot(.bags(month), model: model)]
     }
