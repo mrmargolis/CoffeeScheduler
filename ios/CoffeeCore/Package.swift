@@ -35,7 +35,7 @@ let package = Package(
     ],
     dependencies: [
         // Pinned exactly: a dependency upgrade should be a deliberate change.
-        .package(url: "https://github.com/weichsel/ZIPFoundation.git", exact: "0.9.20")
+        .package(url: "https://github.com/weichsel/ZIPFoundation.git", exact: "0.9.21")
     ],
     targets: [
         // Apple platforms ship an `SQLite3` module; Linux needs the system library.
