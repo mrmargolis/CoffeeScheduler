@@ -146,7 +146,13 @@ private struct ProposalSection: View {
             case .freezeLast(let grams): ("Freeze the last \(Format.grams(grams)) g", "snowflake")
             case .freeze(let date): ("Freeze today, until \(Format.shortDay(date))", "snowflake")
             }
-        return Label(text, systemImage: icon).font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
+        // Not a Label: in a list that spaces its icon out like a row's
+        return HStack(spacing: 5) {
+            Image(systemName: icon).accessibilityHidden(true)
+            Text(text)
+        }
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(Theme.accent)
     }
 
     /// "Onyx · thaws Oct 27", "Square Mile · not in the reply".
