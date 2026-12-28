@@ -2,7 +2,7 @@ import Testing
 
 @testable import CoffeeCore
 
-/// The message that asks Claude for an order, and reading its reply.
+/// The message that asks the AI for an order, and reading its reply.
 @Suite struct QueueAdviceTests {
     let store: CoffeeStore
     let today = "2026-02-01"
@@ -61,7 +61,7 @@ import Testing
         #expect(text.contains("2026-02-10 to 2026-02-12"))
     }
 
-    /// The rest set in the app is all Claude needs: the bag's own, else its
+    /// The rest set in the app is all the AI needs: the bag's own, else its
     /// roaster's, else the default, with time in the freezer added.
     @Test func givesEachBagTheRestSetInTheApp() throws {
         try store.db.run("UPDATE beans SET roaster = 'Light' WHERE id IN (?, ?)", [.text(Self.guji), .text(Self.huila)])
@@ -117,7 +117,7 @@ import Testing
         let first = "COFFEE ORDER\n3c4d5e6f | Kenya\n2b3c4d5e | Huila\n1a2b3c4d | Guji"
         let second = "COFFEE ORDER\n2b3c4d5e | Huila\n1a2b3c4d | Guji\n3c4d5e6f | Kenya"
         #expect(try names(first + "\n\nOr instead:\n" + second) == ["Huila", "Guji", "Kenya"])
-        // Its own message to Claude after it holds no order
+        // Its own message to the AI after it holds no order
         #expect(try names(second + "\n" + prompt()) == ["Huila", "Guji", "Kenya"])
     }
 

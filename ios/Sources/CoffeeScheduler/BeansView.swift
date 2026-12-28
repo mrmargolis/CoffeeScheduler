@@ -5,8 +5,8 @@ import SwiftUI
 /// a card per bag, and one for the rest of a bag after each break. Finished
 /// bags aren't listed; BeanConqueror is the place to look back. Reorder drags
 /// bags and rests into a manual order; swipe a bag to freeze or thaw it,
-/// take a break from it, or put it back in automatic order. Ask Claude
-/// gets an order from a chat with it.
+/// take a break from it, or put it back in automatic order. Ask AI
+/// gets an order from a chat with an assistant.
 struct BeansView: View {
     @Environment(AppModel.self) private var model
     @State private var confirmingFreeze: Bean?
@@ -15,7 +15,7 @@ struct BeansView: View {
     @State private var addingBag = false
     @State private var breaking: BreakDraft?
     @State private var showingHelp = false
-    @State private var askingClaude = false
+    @State private var askingAI = false
 
     /// Taps on the Beans tab while it's showing: see `scrollsToTop`.
     let retaps: Int
@@ -72,7 +72,7 @@ struct BeansView: View {
             .freezeConfirmation(for: $confirmingFreeze)
             .breakDialog($breaking)
             .fullScreenCover(isPresented: $addingBag) { AddBagView() }
-            .sheet(isPresented: $askingClaude) { NavigationStack { AskClaudeSheet() } }
+            .sheet(isPresented: $askingAI) { NavigationStack { AskAISheet() } }
         }
     }
 
@@ -82,7 +82,7 @@ struct BeansView: View {
         HStack(spacing: 0) {
             SectionLabel(title: "Queue")
             if !isReordering && QueueAdvice.parts(of: model.activeBeans).count > 1 {
-                Button("Ask Claude") { askingClaude = true }
+                Button("Ask AI") { askingAI = true }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.accent)
                     .frame(minHeight: 44)

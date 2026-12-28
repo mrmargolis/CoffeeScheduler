@@ -111,7 +111,7 @@ final class ScreenshotTests: XCTestCase {
             ("21-dial-in", AnyView(DialInView(cup: Self.slowCup)), model),
             ("22-dial-in-empty", AnyView(DialInView()), model),
             ("23-dial-in-exploratory", AnyView(DialInView(cup: Self.flatFruitCup)), model),
-            ("24-ask-claude", AnyView(NavigationStack { AskClaudeSheet(reply: Self.claudeReply) }), model),
+            ("24-ask-ai", AnyView(NavigationStack { AskAISheet(reply: Self.aiReply) }), model),
         ]
 
         for (name, view, model) in screens {
@@ -127,8 +127,8 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// An order from Claude that leaves out one bag and names one that's finished.
-    private static let claudeReply = """
+    /// An order from the AI that leaves out one bag and names one that's finished.
+    private static let aiReply = """
         COFFEE ORDER
         guji | Guji Hambela
         gesha | Janson Gesha

@@ -209,19 +209,19 @@ that day. The picture is drawn when the share sheet asks for it
 (`ScheduleSnapshot`), from the same views the screens use, and CI saves
 examples with the screenshots.
 
-## Asking Claude for an order
+## Asking AI for an order
 
-**Ask Claude**, above the queue on the Beans screen, gets advice on what
-order to drink the bags in from a chat with Claude:
+**Ask AI**, above the queue on the Beans screen, gets advice on what
+order to drink the bags in from a chat with an AI assistant:
 
-1. **Share the list** to the Claude app, or copy it into a chat. The message
-   holds each bag's origin, tasting notes, roast and ready dates and grams
-   left, how much coffee you drink, the days you're skipping, and how the
-   schedule uses the order. Rest comes from the app's own settings (the
-   bag's, its roaster's or the default, plus days frozen), and the message
-   tells Claude to go by it, so there's nothing about rest to explain in the
-   chat. Talk it over from there as you like.
-2. Copy Claude's reply, or just the code block at the end of it, and paste it
+1. **Share the list** to an AI app such as Claude or ChatGPT, or copy it into
+   a chat. The message holds each bag's origin, tasting notes, roast and ready
+   dates and grams left, how much coffee you drink, the days you're skipping,
+   and how the schedule uses the order. Rest comes from the app's own settings
+   (the bag's, its roaster's or the default, plus days frozen), and the
+   message tells the AI to go by it, so there's nothing about rest to explain
+   in the chat. Talk it over from there as you like.
+2. Copy the AI's reply, or just the code block at the end of it, and paste it
    back in the same sheet. It shows the new order, and the queue changes only
    when you tap **Use order**.
 

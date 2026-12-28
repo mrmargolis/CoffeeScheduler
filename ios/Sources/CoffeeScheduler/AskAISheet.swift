@@ -2,13 +2,13 @@ import CoffeeCore
 import SwiftUI
 import UIKit
 
-/// Ask Claude what order to drink the bags in: send it the list, then paste
+/// Ask AI what order to drink the bags in: send it the list, then paste
 /// its reply and look over the order before the queue takes it.
-struct AskClaudeSheet: View {
+struct AskAISheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
-    /// Claude's reply, as pasted; nil until then.
+    /// The AI's reply, as pasted; nil until then.
     @State private var reply: String?
     @State private var copied = false
     @State private var error: String?
@@ -18,7 +18,7 @@ struct AskClaudeSheet: View {
     }
 
     var body: some View {
-        // Read again whenever the bags change, as they can while Claude's app is open
+        // Read again whenever the bags change, as they can while the AI's app is open
         let reading = reply.map { text in Result { try QueueAdvice.proposal(from: text, beans: model.activeBeans) } }
         let proposal = try? reading?.get()
         Form {
@@ -32,7 +32,7 @@ struct AskClaudeSheet: View {
             .listRowSeparatorTint(Theme.hairline)
         }
         .themedList()
-        .navigationTitle("Ask Claude")
+        .navigationTitle("Ask AI")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -52,7 +52,7 @@ struct AskClaudeSheet: View {
     private var sendSection: some View {
         let prompt = model.queuePrompt
         return Section {
-            ShareLink(item: prompt, preview: SharePreview("Coffee list for Claude")) {
+            ShareLink(item: prompt, preview: SharePreview("Coffee list for AI")) {
                 Label("Share the list", systemImage: "square.and.arrow.up")
             }
             Button {
@@ -64,7 +64,7 @@ struct AskClaudeSheet: View {
         } header: {
             Text("1. Send your coffees")
         } footer: {
-            Text("Share it to the Claude app, or copy it into a chat. It asks for an order and lists each bag with its roast date and what's left.")
+            Text("Share it to an AI app like Claude or ChatGPT, or copy it into a chat. It lists each bag with its roast date and what's left.")
         }
     }
 
@@ -80,7 +80,7 @@ struct AskClaudeSheet: View {
         } header: {
             Text("2. Bring back the order")
         } footer: {
-            Text("Copy Claude's reply, or just the code block at the end of it. Nothing changes until you tap Use order.")
+            Text("Copy the AI's reply, or just the code block at the end of it. Nothing changes until you tap Use order.")
         }
     }
 
@@ -144,7 +144,7 @@ private struct ProposalSection: View {
 }
 
 extension AppModel {
-    /// The message that asks Claude for an order.
+    /// The message that asks the AI for an order.
     var queuePrompt: String {
         QueueAdvice.prompt(beans: activeBeans, settings: settings, skipRanges: skipRanges, today: today)
     }

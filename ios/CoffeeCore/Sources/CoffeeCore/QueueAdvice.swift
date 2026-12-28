@@ -1,6 +1,6 @@
 import Foundation
 
-/// Asking Claude what order to drink the bags in: the text to send it, and
+/// Asking AI what order to drink the bags in: the text to send it, and
 /// reading the order back out of its reply. The app passes both through the
 /// share sheet and the clipboard; nothing is sent from here.
 public enum QueueAdvice {
@@ -31,7 +31,7 @@ public enum QueueAdvice {
 
     // MARK: - Asking
 
-    /// The message to send Claude: the bags, how the schedule uses their
+    /// The message to send the AI: the bags, how the schedule uses their
     /// order, and how to write the order so `proposal` can read it.
     public static func prompt(beans: [Bean], settings: ScheduleSettings, skipRanges: [SkipRange], today: String) -> String {
         let parts = parts(of: beans)
@@ -132,7 +132,7 @@ public enum QueueAdviceError: LocalizedError, Equatable {
     case noOrder
 
     public var errorDescription: String? {
-        "There's no order for your bags in that text. Copy Claude's reply, or just the code block at the end of it, and paste again."
+        "There's no order for your bags in that text. Copy the AI's reply, or just the code block at the end of it, and paste again."
     }
 }
 
@@ -145,7 +145,7 @@ extension QueueAdvice {
         let ids = Dictionary(codes(current).map { ($0.value.lowercased(), $0.key) }) { first, _ in first }
         let lines = reply.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
         let starts = lines.indices.filter { isMarker(lines[$0]) }
-        // With a marker but no codes under it, it's the message to Claude, not the reply
+        // With a marker but no codes under it, it's the message to the AI, not the reply
         let blocks = starts.isEmpty ? [lines[...]] : starts.reversed().map { lines[($0 + 1)...] }
         guard let found = blocks.lazy.map({ order(in: $0, ids: ids) }).first(where: { !$0.ids.isEmpty }) else {
             throw QueueAdviceError.noOrder

@@ -382,14 +382,14 @@ extension CoffeeE2ETests {
     }
 }
 
-// MARK: Asking Claude
+// MARK: Asking AI
 
 extension CoffeeE2ETests {
-    /// Copy the list for Claude. Pasting the reply isn't covered: the test
+    /// Copy the list for the AI. Pasting the reply isn't covered: the test
     /// would have to write to the simulator's clipboard from another process.
-    func testCopyTheListForClaude() {
+    func testCopyTheListForAI() {
         openTab("Beans")
-        tap(app.buttons["Ask Claude"], until: app.navigationBars["Ask Claude"])
+        tap(app.buttons["Ask AI"], until: app.navigationBars["Ask AI"])
         waitFor(app.buttons["Share the list"])
         XCTAssertFalse(app.buttons["Use order"].isEnabled)
         tap(app.buttons["Copy the list"], until: app.buttons["Copied"])
