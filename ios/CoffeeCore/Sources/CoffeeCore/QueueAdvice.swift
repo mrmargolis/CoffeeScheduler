@@ -1,8 +1,9 @@
 import Foundation
 
-/// Asking AI what order to drink the bags in: the text to send it, and
-/// reading the order back out of its reply. The app passes both through the
-/// share sheet and the clipboard; nothing is sent from here.
+/// Asking AI what order to drink the bags in, and whether to split or freeze
+/// any: the text to send it, and reading the plan back out of its reply. The
+/// app passes both through the share sheet and the clipboard; nothing is sent
+/// from here.
 public enum QueueAdvice {
     /// The line that starts the order in a reply.
     static let marker = "COFFEE ORDER"
@@ -11,10 +12,16 @@ public enum QueueAdvice {
     /// the bags with coffee left, in the queue or due to come out of the freezer.
     public static func parts(of beans: [Bean]) -> [QueuePart<Bean>] {
         Scheduler.queue(beans.filter { !$0.isFrozen || hasThawDate($0) })
-            .filter { $0.leftGrams > Scheduler.minDoseGrams }
+            .filter { gramsToDrink($0) > Scheduler.minDoseGrams }
     }
 
-    private static func hasThawDate(_ bean: Bean) -> Bool { bean.plannedThawDate?.isEmpty == false }
+    /// What's left in the part alone. `leftGrams` counts what's still to be
+    /// drunk before a rest too.
+    static func gramsToDrink(_ part: QueuePart<Bean>) -> Double {
+        min(part.leftGrams, max(0, part.bean.weightGrams - part.floorGrams - part.startGrams))
+    }
+
+    static func hasThawDate(_ bean: Bean) -> Bool { bean.plannedThawDate?.isEmpty == false }
 
     /// What a part is called in the text and the reply: the start of a bag's
     /// UUID, or all of it should two bags share that; a rest's own ID.
@@ -39,8 +46,10 @@ public enum QueueAdvice {
         let inFreezer = beans.filter { $0.isFrozen && !hasThawDate($0) }
         var sections = [
             "What order should I drink these coffees in? Weigh up freshness, when each is ready, and variety "
-                + "from one bag to the next. Say briefly why, and ask me first if my preferences would change the answer.",
-            rules(settings: settings, skipRanges: skipRanges, today: today),
+                + "from one bag to the next, and whether splitting or freezing any would help. "
+                + "Say briefly why, and ask me first if my preferences would change the answer.",
+            rules(parts: parts, settings: settings, skipRanges: skipRanges, today: today),
+            splitting,
             "My bags, in the order I'd drink them now, each with its code in brackets:\n\n"
                 + parts.map { describe($0, code: codes[$0.id] ?? $0.id) }.joined(separator: "\n\n"),
         ]
@@ -49,22 +58,51 @@ public enum QueueAdvice {
                 "Also in the freezer with no thaw date. Leave these out of the order:\n"
                     + inFreezer.map { "- \(title($0))" }.joined(separator: "\n"))
         }
-        sections.append(
-            """
-            Whenever you give an order, end with it in a code block that my app can read: the line \(marker), then a line for \
-            every code above, first to drink at the top, written like this:
-
-            ```
-            \(marker)
-            <code> | <coffee>
-            ```
-            """)
+        sections.append(replyFormat)
         return sections.joined(separator: "\n\n")
     }
 
-    private static func rules(settings: ScheduleSettings, skipRanges: [SkipRange], today: String) -> String {
+    /// When to split or freeze a bag. How long a coffee keeps once it's
+    /// ready is the AI's call; the rest it needs before that isn't.
+    private static let splitting = """
+        Consider splitting bags, and freezing some, if I have more than I'll get through while it's good:
+        - If several bags are ready around the same time, I can't drink them all near their ready dates one after another. \
+        Splitting a bag means I drink part of it, move on to others, and come back to the rest later, so more of the bags are \
+        started close to when they're ready, before they go stale.
+        - Prefer splitting. Suggest the freezer only where a bag, or the rest of one, would go stale before I'd get to it. \
+        Leave a bag whole when neither gains anything.
+        - Judge for yourself how long each coffee stays good after its ready date, and once it's opened.
+        - Freezing stops the clock: a bag's ready date moves later by the days it's frozen.
+        - Split a bag once at most, and only one that isn't already split, frozen or set to freeze. Leave at \
+        least \(grams(Scheduler.doseSizeGrams)) on each side, and make what's drunk first a multiple of \(grams(Scheduler.doseSizeGrams)) where you can: that's one cup.
+        """
+
+    private static let replyFormat = """
+        Whenever you give an order, end with it in a code block that my app can read: the line \(marker), then a line for \
+        every code above, first to drink at the top, written like this:
+
+        ```
+        \(marker)
+        <code> | <coffee>
+        ```
+
+        To split or freeze a bag, add one of these to the end of its line, with your own amount or date:
+        - `<code> | <coffee> | keep 100 g` splits it, with the last 100 g kept for later. Give the rest its own line, \
+        `<code>-rest | <coffee>`, at the place where I should come back to it.
+        - `<code> | <coffee> | freeze last 100 g` has me freeze the last 100 g when I get down to it. It stays out of the order \
+        until I thaw it.
+        - `<code> | <coffee> | freeze until YYYY-MM-DD` has me freeze the whole bag today and take it out on that date. Its line \
+        still sets its place in the order.
+        """
+
+    private static func rules(
+        parts: [QueuePart<Bean>], settings: ScheduleSettings, skipRanges: [SkipRange], today: String
+    ) -> String {
+        let total = parts.reduce(0) { $0 + gramsToDrink($1) }
+        let supply = settings.dailyConsumptionGrams > 0 ? Int((total / settings.dailyConsumptionGrams).rounded()) : 0
         var lines = [
-            "Today is \(today). I drink about \(grams(settings.dailyConsumptionGrams)) of coffee a day.",
+            "Today is \(today). I drink about \(grams(settings.dailyConsumptionGrams)) of coffee a day, and have \(grams(total)) to "
+                + "get through: about \(days(supply)) of coffee.",
             "My app finishes each bag before the next, strictly in the order given. It doesn't wait for a bag to finish "
                 + "resting, so one placed too high is drunk too early. A bag in the freezer is passed over until it's thawed.",
             "Each bag's rest and ready date below come from what I've set for its roaster or for the bag, with days in the "
@@ -93,7 +131,9 @@ public enum QueueAdvice {
         } else {
             lines.append("Roast date unknown, so it can't be scheduled yet")
         }
-        lines.append("\(grams(part.leftGrams)) to drink, \(bean.remainingGrams < bean.weightGrams ? "opened" : "unopened")")
+        lines.append("\(grams(gramsToDrink(part))) to drink, \(bean.remainingGrams < bean.weightGrams ? "opened" : "unopened")")
+        if part.until != nil { lines.append("Already split: that's up to a break, and the rest has its own entry") }
+        if let after = bean.freezeAfterGrams { lines.append("Already set to freeze its last \(grams(bean.weightGrams - after))") }
         if bean.isFrozen, let thaw = bean.plannedThawDate { lines.append("In the freezer until \(thaw)") }
         return lines.joined(separator: "\n")
     }
@@ -109,82 +149,4 @@ public enum QueueAdvice {
     private static func days(_ count: Int) -> String { "\(count) \(count == 1 ? "day" : "days")" }
 
     private static func grams(_ value: Double) -> String { "\(Int(value.rounded())) g" }
-}
-
-// MARK: - Reading the reply
-
-/// The queue as a reply would have it, to look over before it's used.
-public struct QueueProposal {
-    /// Every part that can be ordered: the reply's, then any it left out.
-    public let parts: [QueuePart<Bean>]
-    /// IDs of parts the reply left out, which keep their order after the rest.
-    public let leftOut: Set<String>
-    /// Lines of the order that name no bag here, such as one since finished.
-    public let unknown: [String]
-    /// The queue is in this order already.
-    public let isCurrent: Bool
-
-    /// The queue's IDs, for `CoffeeStore.reorderQueue`.
-    public var ids: [String] { parts.map(\.id) }
-}
-
-public enum QueueAdviceError: LocalizedError, Equatable {
-    case noOrder
-
-    public var errorDescription: String? {
-        "There's no order for your bags in that text. Copy the AI's reply, or just the code block at the end of it, and paste again."
-    }
-}
-
-extension QueueAdvice {
-    /// The order in `reply`: the last block under the marker, or, without a
-    /// marker, the lines that start with a bag's code. The text around it may
-    /// be there too, and lines may be numbered or bulleted.
-    public static func proposal(from reply: String, beans: [Bean]) throws -> QueueProposal {
-        let current = parts(of: beans)
-        let ids = Dictionary(codes(current).map { ($0.value.lowercased(), $0.key) }) { first, _ in first }
-        let lines = reply.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-        let starts = lines.indices.filter { isMarker(lines[$0]) }
-        // With a marker but no codes under it, it's the message to the AI, not the reply
-        let blocks = starts.isEmpty ? [lines[...]] : starts.reversed().map { lines[($0 + 1)...] }
-        guard let found = blocks.lazy.map({ order(in: $0, ids: ids) }).first(where: { !$0.ids.isEmpty }) else {
-            throw QueueAdviceError.noOrder
-        }
-
-        let leftOut = current.map(\.id).filter { !found.ids.contains($0) }
-        let ordered = Scheduler.keepingPartsInOrder(found.ids + leftOut, parts: current)
-        let byID = Dictionary(uniqueKeysWithValues: current.map { ($0.id, $0) })
-        return QueueProposal(
-            parts: ordered.compactMap { byID[$0] }, leftOut: Set(leftOut), unknown: found.unknown,
-            isCurrent: ordered == current.map(\.id))
-    }
-
-    private static func isMarker(_ line: String) -> Bool {
-        line.trimmingCharacters(in: .alphanumerics.inverted).uppercased() == marker
-    }
-
-    /// The parts named down to the end of the block, or the next one, each once.
-    private static func order(in lines: ArraySlice<String>, ids: [String: String]) -> (ids: [String], unknown: [String]) {
-        var found: [String] = []
-        var unknown: [String] = []
-        for line in lines {
-            if isMarker(line) || (line.hasPrefix("```") && !found.isEmpty) { break }
-            if let id = id(startingLine: line, ids: ids) {
-                if !found.contains(id) { found.append(id) }
-            } else if let bar = line.lastIndex(of: "|"), line.contains(where: \.isLetter) {
-                let name = line[line.index(after: bar)...].trimmingCharacters(in: .whitespaces)
-                unknown.append(name.isEmpty ? line : name)
-            }
-        }
-        return (found, unknown)
-    }
-
-    /// The part whose code starts the line, after any number or bullet.
-    private static func id(startingLine line: String, ids: [String: String]) -> String? {
-        let words = line.lowercased().split { !($0.isLetter || $0.isNumber || $0 == "-" || $0 == ":") }
-        return words.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "-:")) }
-            .filter { !$0.isEmpty }
-            .prefix(2)
-            .lazy.compactMap { ids[$0] }.first
-    }
 }

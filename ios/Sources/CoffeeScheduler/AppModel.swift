@@ -358,9 +358,9 @@ extension AppModel {
 // MARK: - Queue order
 
 extension AppModel {
-    /// Put the whole queue in the order of `ids`. Returns an error message
-    /// for the sheet to show, or nil once saved.
-    func setQueueOrder(_ ids: [String]) -> String? {
-        saveFromForm { try $0.reorderQueue(ids) }
+    /// Split, freeze and order the bags as an AI's reply has them. Returns an
+    /// error message for the sheet to show, or nil once saved.
+    func useProposal(_ proposal: QueueProposal) -> String? {
+        saveFromForm { try $0.use(proposal, today: today) }
     }
 }

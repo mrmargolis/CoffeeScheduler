@@ -212,7 +212,8 @@ examples with the screenshots.
 ## Asking AI for an order
 
 **Ask AI**, above the queue on the Beans screen, gets advice on what
-order to drink the bags in from a chat with an AI assistant:
+order to drink the bags in, and which to split or freeze, from a chat with
+an AI assistant:
 
 1. **Share the list** to an AI app such as Claude or ChatGPT, or copy it into
    a chat. The message holds each bag's origin, tasting notes, roast and ready
@@ -222,8 +223,16 @@ order to drink the bags in from a chat with an AI assistant:
    message tells the AI to go by it, so there's nothing about rest to explain
    in the chat. Talk it over from there as you like.
 2. Copy the AI's reply, or just the code block at the end of it, and paste it
-   back in the same sheet. It shows the new order, and the queue changes only
-   when you tap **Use order**.
+   back in the same sheet. It shows the new order with any splits and
+   freezes, and nothing changes until you tap **Use order**.
+
+With more coffee than you'll get to while it's good, the message has the AI
+consider splitting bags, so that more of them are started near their ready
+dates, and freezing only what would go stale first. A split is a break: the
+rest of the bag waits at its own place in the queue. A freeze is either the
+last part of a bag, once you're down to it, or a whole bag from today until a
+thaw date, which the app logs as frozen when you use the order. A bag that's
+already split, frozen or set to freeze is left as it is.
 
 Each bag goes by a short code, the start of its BeanConqueror ID, so bags
 with the same name can't be mixed up and an order can be pasted days later.

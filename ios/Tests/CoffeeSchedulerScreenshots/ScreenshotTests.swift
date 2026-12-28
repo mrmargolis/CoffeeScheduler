@@ -127,12 +127,13 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// An order from the AI that leaves out one bag and names one that's finished.
+    /// An order from the AI that splits a bag, leaves one out and names one that's finished.
     private static let aiReply = """
         COFFEE ORDER
         guji | Guji Hambela
         gesha | Janson Gesha
-        huila | La Esperanza
+        huila | La Esperanza | keep 100 g
+        huila-rest | La Esperanza
         brazil | Daterra Sweet Collection
         """
 

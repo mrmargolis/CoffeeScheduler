@@ -33,7 +33,7 @@ import Testing
     }
 
     private func proposal(_ reply: String) throws -> QueueProposal {
-        try QueueAdvice.proposal(from: reply, beans: try beans())
+        try QueueAdvice.proposal(from: reply, beans: try beans(), today: today)
     }
 
     private func names(_ reply: String) throws -> [String] { try proposal(reply).parts.map(\.bean.name) }
@@ -151,7 +151,7 @@ import Testing
     // MARK: - Using it
 
     @Test func theScheduleFollowsTheOrder() throws {
-        try store.reorderQueue(try proposal("COFFEE ORDER\n3c4d5e6f\n1a2b3c4d\n2b3c4d5e").ids)
+        try store.use(try proposal("COFFEE ORDER\n3c4d5e6f\n1a2b3c4d\n2b3c4d5e"), today: today)
         #expect(try beans().map(\.name) == ["Kenya", "Guji", "Huila"])
         let days = try store.schedule(start: today, end: today, today: today)
         #expect(days.first?.consumptions.first?.beanID == Self.kenya)
@@ -161,7 +161,7 @@ import Testing
         try store.toggleFreeze(id: Self.huila, today: today)
         try store.db.run("UPDATE beans SET planned_thaw_date = '2026-02-03' WHERE id = ?", [.text(Self.huila)])
         #expect(try prompt().contains("In the freezer until 2026-02-03"))
-        try store.reorderQueue(try proposal("COFFEE ORDER\n2b3c4d5e\n3c4d5e6f\n1a2b3c4d").ids)
+        try store.use(try proposal("COFFEE ORDER\n2b3c4d5e\n3c4d5e6f\n1a2b3c4d"), today: today)
 
         let days = try store.schedule(start: today, end: "2026-02-03", today: today)
         #expect(days.map { $0.consumptions.first?.beanID } == [Self.kenya, Self.kenya, Self.huila])
@@ -177,7 +177,7 @@ import Testing
         #expect(above.ids == [Self.kenya, Self.guji, rest, Self.huila])
 
         let last = try proposal("COFFEE ORDER\n3c4d5e6f\n1a2b3c4d\n2b3c4d5e\n\(rest) | Guji")
-        try store.reorderQueue(last.ids)
+        try store.use(last, today: today)
         #expect(QueueAdvice.parts(of: try beans()).map(\.id) == [Self.kenya, Self.guji, Self.huila, rest])
     }
 }

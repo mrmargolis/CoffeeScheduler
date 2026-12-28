@@ -2,8 +2,9 @@ import CoffeeCore
 import SwiftUI
 import UIKit
 
-/// Ask AI what order to drink the bags in: send it the list, then paste
-/// its reply and look over the order before the queue takes it.
+/// Ask AI what order to drink the bags in, and which to split or freeze:
+/// send it the list, then paste its reply and look over the plan before the
+/// queue takes it.
 struct AskAISheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -19,7 +20,7 @@ struct AskAISheet: View {
 
     var body: some View {
         // Read again whenever the bags change, as they can while the AI's app is open
-        let reading = reply.map { text in Result { try QueueAdvice.proposal(from: text, beans: model.activeBeans) } }
+        let reading = reply.map { text in Result { try QueueAdvice.proposal(from: text, beans: model.activeBeans, today: model.today) } }
         let proposal = try? reading?.get()
         Form {
             Group {
@@ -41,7 +42,7 @@ struct AskAISheet: View {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Use order") {
                     guard let proposal else { return }
-                    error = model.setQueueOrder(proposal.ids)
+                    error = model.useProposal(proposal)
                     if error == nil { dismiss() }
                 }
                 .disabled(proposal?.isCurrent ?? true)
@@ -64,7 +65,7 @@ struct AskAISheet: View {
         } header: {
             Text("1. Send your coffees")
         } footer: {
-            Text("Share it to an AI app like Claude or ChatGPT, or copy it into a chat. It lists each bag with its roast date and what's left.")
+            Text("Share it to an AI app like Claude or ChatGPT, or copy it into a chat. It asks for an order, and which bags to split or freeze.")
         }
     }
 
@@ -111,6 +112,9 @@ private struct ProposalSection: View {
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 if proposal.isCurrent { Text("Your queue is in this order already.") }
+                if !proposal.unusable.isEmpty {
+                    Text("Can't be done, so left out: \(proposal.unusable.joined(separator: ", ")).")
+                }
                 if !proposal.unknown.isEmpty {
                     Text("Not in your queue, so left out: \(proposal.unknown.joined(separator: ", ")).")
                 }
@@ -128,16 +132,30 @@ private struct ProposalSection: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(part.bean.name).font(.headline).lineLimit(1)
                 Text(detail(part)).font(.footnote).foregroundStyle(Theme.text2)
+                if !part.isRest, let plan = proposal.plans[part.bean.id] { change(plan, to: part.bean) }
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// The split or freeze that comes with the order, in gold as it's new.
+    private func change(_ plan: BagPlan, to bean: Bean) -> some View {
+        let (text, icon) =
+            switch plan {
+            case .split(let grams): ("Split: \(Format.grams(grams)) g kept for later", "pause.circle")
+            case .freezeLast(let grams): ("Freeze the last \(Format.grams(grams)) g", "snowflake")
+            case .freeze(let date): ("Freeze today, until \(Format.shortDay(date))", "snowflake")
+            }
+        return Label(text, systemImage: icon).font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
     }
 
     /// "Onyx · thaws Oct 27", "Square Mile · not in the reply".
     private func detail(_ part: QueuePart<Bean>) -> String {
         var details = part.bean.roaster.isEmpty ? [] : [part.bean.roaster]
         if part.isRest { details.append("rest after \(Format.grams(part.startGrams)) g") }
-        if part.bean.isFrozen, let thaw = part.bean.plannedThawDate { details.append("thaws \(Format.shortDay(thaw))") }
+        if part.bean.isFrozen, proposal.plans[part.bean.id] == nil, let thaw = part.bean.plannedThawDate {
+            details.append("thaws \(Format.shortDay(thaw))")
+        }
         if proposal.leftOut.contains(part.id) { details.append("not in the reply") }
         return details.joined(separator: " · ")
     }
