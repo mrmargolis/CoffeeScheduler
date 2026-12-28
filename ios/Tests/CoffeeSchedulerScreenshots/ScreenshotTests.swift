@@ -111,6 +111,7 @@ final class ScreenshotTests: XCTestCase {
             ("21-dial-in", AnyView(DialInView(cup: Self.slowCup)), model),
             ("22-dial-in-empty", AnyView(DialInView()), model),
             ("23-dial-in-exploratory", AnyView(DialInView(cup: Self.flatFruitCup)), model),
+            ("24-ask-claude", AnyView(NavigationStack { AskClaudeSheet(reply: Self.claudeReply) }), model),
         ]
 
         for (name, view, model) in screens {
@@ -125,6 +126,15 @@ final class ScreenshotTests: XCTestCase {
             add(attachment)
         }
     }
+
+    /// An order from Claude that leaves out one bag and names one that's finished.
+    private static let claudeReply = """
+        COFFEE ORDER
+        guji | Guji Hambela
+        gesha | Janson Gesha
+        huila | La Esperanza
+        brazil | Daterra Sweet Collection
+        """
 
     /// Not sweet after trying grind both ways, at high agitation: an exploratory suggestion.
     private static let flatFruitCup = CupTasting(ratings: [.sweetness: -2], agitation: .high, tried: [.grind])

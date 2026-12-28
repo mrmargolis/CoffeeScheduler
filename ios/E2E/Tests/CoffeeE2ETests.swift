@@ -381,3 +381,17 @@ extension CoffeeE2ETests {
         expectValue(finish, "Not rated")
     }
 }
+
+// MARK: Asking Claude
+
+extension CoffeeE2ETests {
+    /// Copy the list for Claude. Pasting the reply isn't covered: the test
+    /// would have to write to the simulator's clipboard from another process.
+    func testCopyTheListForClaude() {
+        openTab("Beans")
+        tap(app.buttons["Ask Claude"], until: app.navigationBars["Ask Claude"])
+        waitFor(app.buttons["Share the list"])
+        XCTAssertFalse(app.buttons["Use order"].isEnabled)
+        tap(app.buttons["Copy the list"], until: app.buttons["Copied"])
+    }
+}

@@ -354,3 +354,13 @@ extension AppModel {
         }
     }
 }
+
+// MARK: - Queue order
+
+extension AppModel {
+    /// Put the whole queue in the order of `ids`. Returns an error message
+    /// for the sheet to show, or nil once saved.
+    func setQueueOrder(_ ids: [String]) -> String? {
+        saveFromForm { try $0.reorderQueue(ids) }
+    }
+}

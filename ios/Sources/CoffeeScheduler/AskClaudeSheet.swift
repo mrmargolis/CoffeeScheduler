@@ -1,0 +1,151 @@
+import CoffeeCore
+import SwiftUI
+import UIKit
+
+/// Ask Claude what order to drink the bags in: send it the list, then paste
+/// its reply and look over the order before the queue takes it.
+struct AskClaudeSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    /// Claude's reply, as pasted; nil until then.
+    @State private var reply: String?
+    @State private var copied = false
+    @State private var error: String?
+
+    init(reply: String? = nil) {
+        _reply = State(initialValue: reply)
+    }
+
+    var body: some View {
+        // Read again whenever the bags change, as they can while Claude's app is open
+        let reading = reply.map { text in Result { try QueueAdvice.proposal(from: text, beans: model.activeBeans) } }
+        let proposal = try? reading?.get()
+        Form {
+            Group {
+                sendSection
+                pasteSection(failure: reading?.failure)
+                if let proposal { ProposalSection(proposal: proposal) }
+                if let error { Section { warning(error) } }
+            }
+            .listRowBackground(Theme.card)
+            .listRowSeparatorTint(Theme.hairline)
+        }
+        .themedList()
+        .navigationTitle("Ask Claude")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") { dismiss() }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Use order") {
+                    guard let proposal else { return }
+                    error = model.setQueueOrder(proposal.ids)
+                    if error == nil { dismiss() }
+                }
+                .disabled(proposal?.isCurrent ?? true)
+            }
+        }
+    }
+
+    private var sendSection: some View {
+        let prompt = model.queuePrompt
+        return Section {
+            ShareLink(item: prompt, preview: SharePreview("Coffee list for Claude")) {
+                Label("Share the list", systemImage: "square.and.arrow.up")
+            }
+            Button {
+                UIPasteboard.general.string = prompt
+                copied = true
+            } label: {
+                Label(copied ? "Copied" : "Copy the list", systemImage: copied ? "checkmark" : "doc.on.doc")
+            }
+        } header: {
+            Text("1. Send your coffees")
+        } footer: {
+            Text("Share it to the Claude app, or copy it into a chat. It asks for an order and lists each bag with its roast date and what's left.")
+        }
+    }
+
+    private func pasteSection(failure: (any Error)?) -> some View {
+        Section {
+            PasteButton(payloadType: String.self) { texts in
+                reply = texts.first
+                error = nil
+            }
+            .buttonBorderShape(.capsule)
+            .tint(Theme.accent)
+            if let failure { warning(failure.localizedDescription) }
+        } header: {
+            Text("2. Bring back the order")
+        } footer: {
+            Text("Copy Claude's reply, or just the code block at the end of it. Nothing changes until you tap Use order.")
+        }
+    }
+
+    private func warning(_ text: String) -> some View {
+        Label(text, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.gapText)
+    }
+}
+
+extension Result {
+    fileprivate var failure: Failure? {
+        if case .failure(let error) = self { return error }
+        return nil
+    }
+}
+
+/// The order a reply gives, a row per bag, and anything that didn't match.
+private struct ProposalSection: View {
+    @Environment(AppModel.self) private var model
+    let proposal: QueueProposal
+
+    var body: some View {
+        Section {
+            ForEach(Array(proposal.parts.enumerated()), id: \.element.id) { index, part in
+                row(part, position: index + 1)
+            }
+        } header: {
+            Text("New order")
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                if proposal.isCurrent { Text("Your queue is in this order already.") }
+                if !proposal.unknown.isEmpty {
+                    Text("Not in your queue, so left out: \(proposal.unknown.joined(separator: ", ")).")
+                }
+            }
+        }
+    }
+
+    private func row(_ part: QueuePart<Bean>, position: Int) -> some View {
+        HStack(spacing: 12) {
+            if part.isRest {
+                RestTile(order: position, color: model.rail(part.bean.roaster), size: 32)
+            } else {
+                QueueTile(order: position, color: model.rail(part.bean.roaster), isSolid: model.isOnGrinder(part), size: 32)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(part.bean.name).font(.headline).lineLimit(1)
+                Text(detail(part)).font(.footnote).foregroundStyle(Theme.text2)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// "Onyx · thaws Oct 27", "Square Mile · not in the reply".
+    private func detail(_ part: QueuePart<Bean>) -> String {
+        var details = part.bean.roaster.isEmpty ? [] : [part.bean.roaster]
+        if part.isRest { details.append("rest after \(Format.grams(part.startGrams)) g") }
+        if part.bean.isFrozen, let thaw = part.bean.plannedThawDate { details.append("thaws \(Format.shortDay(thaw))") }
+        if proposal.leftOut.contains(part.id) { details.append("not in the reply") }
+        return details.joined(separator: " · ")
+    }
+}
+
+extension AppModel {
+    /// The message that asks Claude for an order.
+    var queuePrompt: String {
+        QueueAdvice.prompt(beans: activeBeans, settings: settings, skipRanges: skipRanges, today: today)
+    }
+}
