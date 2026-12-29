@@ -18,9 +18,9 @@ concurrency:
   cancel-in-progress: true
 
 # GitHub is sometimes short of Apple silicon runners and cancels a job that has
-# waited 15 minutes for one. retry-runners.yml re-runs such a job, and each
-# attempt asks for the other kind of Mac: the simulator jobs start on Apple
-# silicon, and the one that only compiles starts on Intel.
+# waited 15 minutes for one. retry-runners.yml re-runs such a job. Each attempt
+# at the screenshots and the app build asks for the other kind of Mac: the
+# screenshots start on Apple silicon, and the build on Intel.
 jobs:
   lint:
     # Formatting (swift format, from the image's toolchain) and the style,
@@ -103,7 +103,8 @@ jobs:
     # drive it with XCUITest. A Swift package can't host UI tests, so this
     # generates a small Xcode project (ios/E2E/project.yml) with XcodeGen.
     name: E2E tests (iOS Simulator)
-    runs-on: ${{ contains(fromJSON('["2", "4"]'), github.run_attempt) && 'macos-26-intel' || 'macos-26' }}
+    # Never Intel: its simulator is slow enough that the UI tests time out.
+    runs-on: macos-26
     timeout-minutes: 40
     defaults:
       run:
