@@ -28,7 +28,7 @@ import Testing
     @Test func readsTheOriginsListedTogether() {
         let gwo = details(LabelPhotos.gwo)
         #expect(gwo.country == "Kenya")
-        #expect(gwo.variety == "Ruiru 11, SL28, Batian")
+        #expect(gwo.variety == "Ruiru 11, SL28, SL34, Batian")
         #expect(gwo.process == "Washed")
         #expect(gwo.notes == "Rhubarb, cranberry, hibiscus")
 

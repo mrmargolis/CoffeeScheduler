@@ -14,12 +14,14 @@ extension BagLabel {
         var draft = labelled(layout.texts, today: today, monthFirst: monthFirst).merging(sideDetails(in: lines))
         let stacked = draft.has(.notes) ? [] : stackedNotes(in: lines, besides: roaster.lines.union(layout.values))
         if !stacked.isEmpty { draft.notes = stacked.map { tidy(lines[$0].text) }.joined(separator: ", ") }
+        let wrapped = draft.has(.notes) ? nil : wrappedNotes(in: lines)
+        if let wrapped { draft.notes = wrapped.notes }
         // The coffee's own name last: Finca Costa Rica is in Colombia
         let title = titleLines(in: lines, roaster: roaster)
         if !draft.has(.variety) { draft.variety = variety(underPlaceIn: lines) }
         if !draft.has(.producer) { draft.producer = producer(in: lines, title: title) }
         // and the notes not at all: "Wildflower Honey" isn't a process
-        let texts = (lines.indices.filter { !title.contains($0) && !stacked.contains($0) } + title).map { lines[$0].text }
+        let texts = (lines.indices.filter { !title.contains($0) && !stacked.contains($0) && $0 != wrapped?.line } + title).map { lines[$0].text }
         return draft.merging(recognised(texts, today: today, monthFirst: monthFirst))
     }
 
@@ -246,7 +248,9 @@ extension BagLabel {
     /// The names from `list` in `text`, in the order they're printed; a name
     /// inside a longer one ("Bourbon" in "Pink Bourbon") isn't counted again.
     static func names(in text: String, from list: [Name]) -> [String] {
-        let folded = fold(text)
+        // "SL28/34" is SL28 and SL34
+        let folded = fold(text).replacingOccurrences(
+            of: #"\b(sl[ -]?28) ?(?:/|&|\+|and) ?34\b"#, with: "$1/sl34", options: .regularExpression)
         let found = list.flatMap { name in
             ([fold(name.name)] + name.spellings).compactMap { spelling in
                 ranges(of: spelling, in: folded).map { (name: name.name, range: $0) }.first

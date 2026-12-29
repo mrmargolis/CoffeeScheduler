@@ -68,6 +68,22 @@ import Testing
         }
     }
 
+    /// What's under a list of notes is more of it only when it reads on.
+    @Test func continuesNotesOnlyWhenTheyWrap() {
+        func read(_ texts: [String]) -> [String] {
+            let lines = texts.enumerated().map {
+                LabelPhotos.line($1, left: 0.1, top: 0.2 + Double($0) * 0.05, width: 0.5, height: 0.04)
+            }
+            let draft = BagLabel.details(in: lines, today: "2026-12-29", monthFirst: true)
+            return [draft.notes, draft.process]
+        }
+        #expect(read(["plum, wildflower", "honey", "washed"]) == ["plum, wildflower honey", "Washed"])
+        #expect(read(["Plum, Peach,", "Black Tea", "Washed"]) == ["Plum, Peach, Black Tea", "Washed"])
+        #expect(read(["plum, peach, rose", "honey"]) == ["plum, peach, rose", "Honey"])
+        #expect(read(["plum, peach, rose", "washed"]) == ["plum, peach, rose", "Washed"])
+        #expect(read(["Plum, Peach, Rose", "Diego Baraona", "Washed"]) == ["Plum, Peach, Rose", "Washed"])
+    }
+
     /// The phone's text recognition may give a table's row as one line.
     @Test func readsATableRowReadAsOneLine() {
         let lines = ["VARIETY Green Tip Gesha", "PROCESS natural", "ROAST ultralight"].enumerated().map {

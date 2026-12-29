@@ -42,7 +42,7 @@ extension RoasterLabel {
         self.expected = label.expected
     }
 
-    static let all = photos + september + hAndS + timWendelboe + tanat
+    static let all = bags + photos + september + hAndS + timWendelboe + tanat
 
     // MARK: September: the logo over a band, the origin, variety and process running up its side
 

@@ -158,7 +158,8 @@ extension BagLabel {
             !text.contains(":"), parts.allSatisfy({ !$0.isEmpty && $0.split(separator: " ").count <= 4 })
         else { return nil }
         let rest = parts.dropLast().joined(separator: ", ")
-        return (names(in: rest, from: regions).first ?? tidy(rest), country)
+        // "Gedeb, Yirgacheffe" is in Yirgacheffe: the biggest place comes last
+        return (names(in: rest, from: regions).last ?? tidy(rest), country)
     }
 }
 

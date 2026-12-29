@@ -50,6 +50,30 @@ extension BagLabel {
         return !words.isDisjoint(with: processWords) && words.isSubset(of: processWords.union(processQualifiers))
     }
 
+    // MARK: Notes that wrap
+
+    /// A list of notes whose last goes on to the next line, and that line:
+    /// "plumcot · muscat grape · wildflower" over "honey". The next line is
+    /// more of the list when the list stops at a comma, or when it starts in
+    /// lowercase; and it's a process, not a note, if the label has no other.
+    static func wrappedNotes(in lines: [Line]) -> (notes: String, line: Int)? {
+        for index in lines.indices {
+            let text = lines[index].text.trimmingCharacters(in: .whitespaces)
+            guard let list = notes(in: text), let next = lineBelow(index, in: lines, within: 1) else { continue }
+            let line = lines[next]
+            let endsInSeparator = text.last.map(listSeparators.contains) == true
+            let ratio = line.height / lines[index].height
+            let others = lines.indices.filter { $0 != next && $0 != index }
+            guard endsInSeparator || line.text.first?.isLowercase == true, ratio > 0.6 && ratio < 1.3,
+                !line.text.contains(where: \.isNumber), !isLabel(line.text), line.text.split(separator: " ").count <= 3,
+                [countries, regions, varieties].allSatisfy({ names(in: line.text, from: $0).isEmpty }),
+                process(in: line.text) == nil || others.contains(where: { process(in: lines[$0].text) != nil })
+            else { continue }
+            return (list + (endsInSeparator ? ", " : " ") + tidy(line.text), next)
+        }
+        return nil
+    }
+
     // MARK: Details by their place
 
     /// The variety on a line of its own between the origin and the process,
@@ -71,6 +95,11 @@ extension BagLabel {
     static func producer(in lines: [Line], title: [Int]) -> String {
         if let family = lines.first(where: { fold($0.text).hasSuffix("& family") || fold($0.text).hasSuffix(" and family") }) {
             return tidy(family.text, name: true)
+        }
+        // "Processed at Goro washing station"
+        let processedAt = "processed at "
+        if let station = lines.first(where: { fold($0.text).hasPrefix(processedAt) }) {
+            return tidy(String(station.text.dropFirst(processedAt.count)).capitalized, name: true)
         }
         guard let first = title.first, let last = title.last, let under = lineBelow(last, in: lines, within: 1), !title.contains(under),
             lines[under].height < lines[last].height * 0.9, isNote(lines[under]),

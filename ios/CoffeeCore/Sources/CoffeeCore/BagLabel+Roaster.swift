@@ -136,13 +136,15 @@ extension BagLabel {
         return RoasterMatch()
     }
 
-    /// The nearest line just over this one, sharing some of its width.
+    /// The nearest line just over this one, sharing some of its width. A
+    /// script logo's tail may hang down beside it: "gwo" over "Coffee".
     private static func line(above index: Int, in lines: [Line]) -> Int? {
         let line = lines[index]
         return lines.indices.filter { other in
             let candidate = lines[other]
             let gap = candidate.y - line.top
-            return other != index && candidate.y >= line.y + line.height * 0.5
+            let hangs = !candidate.isSideways && candidate.height > line.height * 2 && candidate.middle > line.top
+            return other != index && (hangs || candidate.y >= line.y + line.height * 0.5)
                 && gap <= max(line.height, candidate.height) * 1.5 && candidate.overlapsHorizontally(line)
         }
         .min { lines[$0].y < lines[$1].y }
