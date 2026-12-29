@@ -47,7 +47,7 @@ public enum BagLabel {
         /// Both in title case where the label prints them all in capitals or
         /// all in lowercase.
         public var tidied: Reading {
-            Reading(roaster: BagLabel.tidy(roaster, name: true), coffee: BagLabel.tidy(coffee, name: true))
+            Reading(roaster: BagLabel.tidy(roaster, name: true), coffee: BagLabel.withoutSmallCapitals(BagLabel.tidy(coffee, name: true)))
         }
     }
 
@@ -94,24 +94,44 @@ public enum BagLabel {
     /// roaster the app already knows is given by its name in the app.
     public static func read(_ lines: [Line], knownRoasters: [String]) -> Reading {
         let roaster = roaster(in: lines, knownRoasters: knownRoasters)
-        let candidates = lines.indices.compactMap { index -> Line? in
-            roaster.lines.contains(index) ? nil : nameCandidate(lines[index])
+        let title = titleLines(in: lines, roaster: roaster)
+        // "Colombie - Finca Las Flores [Java Washed]" is laid out as a shop's heading is
+        if title.count == 1, isHeading(lines[title[0]].text) {
+            return Reading(roaster: roaster.name ?? "", coffee: coffeeName(inHeading: lines[title[0]].text))
         }
-        return Reading(roaster: roaster.name ?? "", coffee: coffeeName(in: candidates) ?? "")
+        let coffee = title.compactMap { nameCandidate(lines[$0])?.text }.joined(separator: " ")
+        return Reading(roaster: roaster.name ?? "", coffee: coffee)
     }
 
-    /// The biggest line (the highest of those near enough the same size),
-    /// joined to the line just under it when that's printed the same size:
-    /// a long name wraps.
-    private static func coffeeName(in lines: [Line]) -> String? {
-        guard let tallest = lines.map(\.height).max(),
-            let name = lines.filter({ $0.height >= tallest * 0.9 }).max(by: { $0.top < $1.top })
-        else { return nil }
-        let wrapped = lines.filter { line in
-            line != name && line.top <= name.y + name.height * 0.5 && line.top >= name.y - name.height * 0.8
-                && line.height >= name.height * 0.85 && line.overlapsHorizontally(name)
+    /// The lines that hold the coffee's name: the biggest (the highest of
+    /// those near enough the same size) that isn't the roaster's, a
+    /// labelled value or a tasting note, and the line just under it when
+    /// that's printed the same size: a long name wraps.
+    static func titleLines(in lines: [Line], roaster: RoasterMatch) -> [Int] {
+        let known = roaster.lines.union(layout(of: lines, roaster: roaster).values)
+        let others = known.union(stackedNotes(in: lines, besides: known))
+        let candidates = lines.indices.filter { !others.contains($0) && nameCandidate(lines[$0]) != nil }
+        guard let tallest = candidates.map({ lines[$0].height }).max(),
+            let first = candidates.filter({ lines[$0].height >= tallest * 0.9 }).max(by: { lines[$0].top < lines[$1].top })
+        else { return [] }
+        let name = lines[first]
+        if isHeading(name.text) { return [first] }
+        let wrapped = candidates.filter { index in
+            let line = lines[index]
+            // "JOSÉ GIRALDO" over "RIO DULCE": an accent makes a line of capitals much taller
+            let areCapitals = [name, line].allSatisfy(\.isCapitals)
+            if name.isCapitals && !line.isCapitals { return false }
+            return index != first && line.top <= name.y + name.height * 0.5 && line.top >= name.y - name.height * 0.8
+                && line.height >= name.height * (areCapitals ? 0.6 : 0.75) && line.overlapsHorizontally(name)
         }
-        .max { $0.top < $1.top }
-        return [name, wrapped].compactMap { $0?.text }.joined(separator: " ")
+        .max { lines[$0].top < lines[$1].top }
+        return [first] + (wrapped.map { [$0] } ?? [])
+    }
+
+    /// Whether a line names a coffee with its details in square brackets
+    /// after it: "Colombie - Finca Las Flores [Java Washed]".
+    static func isHeading(_ text: String) -> Bool {
+        guard let bracket = text.firstIndex(of: "["), bracket != text.startIndex else { return false }
+        return !names(in: text, from: countries + varieties).isEmpty || process(in: text) != nil
     }
 }

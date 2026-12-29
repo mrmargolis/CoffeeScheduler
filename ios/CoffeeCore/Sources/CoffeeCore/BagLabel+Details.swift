@@ -8,9 +8,27 @@ extension BagLabel {
     /// or form (a list of tasting notes, a date, a weight), which is guessed.
     /// A date like 10/08 that could be either is read as `monthFirst` says.
     public static func details(in lines: [Line], today: String, monthFirst: Bool = regionIsMonthFirst) -> BagDraft {
-        let texts = lines.map(\.text)
-        return labelled(texts, today: today, monthFirst: monthFirst)
-            .merging(recognised(texts, today: today, monthFirst: monthFirst))
+        let roaster = roaster(in: lines, knownRoasters: [])
+        let layout = layout(of: lines, roaster: roaster)
+        let monthFirst = monthFirst && !writesDayFirst(lines)
+        var draft = labelled(layout.texts, today: today, monthFirst: monthFirst).merging(sideDetails(in: lines))
+        let stacked = draft.has(.notes) ? [] : stackedNotes(in: lines, besides: roaster.lines.union(layout.values))
+        if !stacked.isEmpty { draft.notes = stacked.map { tidy(lines[$0].text) }.joined(separator: ", ") }
+        let wrapped = draft.has(.notes) ? nil : wrappedNotes(in: lines)
+        if let wrapped { draft.notes = wrapped.notes }
+        // The coffee's own name last: Finca Costa Rica is in Colombia
+        let title = titleLines(in: lines, roaster: roaster)
+        if !draft.has(.variety) { draft.variety = variety(underPlaceIn: lines) }
+        if !draft.has(.producer) { draft.producer = producer(in: lines, title: title) }
+        // and the notes not at all: "Wildflower Honey" isn't a process
+        let texts = (lines.indices.filter { !title.contains($0) && !stacked.contains($0) && $0 != wrapped?.line } + title).map { lines[$0].text }
+        return draft.merging(recognised(texts, today: today, monthFirst: monthFirst))
+    }
+
+    /// Whether the label is from where the day comes before the month,
+    /// whatever the phone's region: a roaster in Norway or France.
+    private static func writesDayFirst(_ lines: [Line]) -> Bool {
+        lines.contains { line in ["norway", "france", "degustation", "torrefie"].contains { contains(fold(line.text), phrase: $0) } }
     }
 
     // MARK: Labelled
@@ -27,26 +45,46 @@ extension BagLabel {
                 "tasting notes", "notes", "cup notes", "cupping notes", "flavor notes", "flavour notes", "flavors",
                 "flavours", "flavor", "flavour", "tastes like", "in the cup", "flavor profile", "flavour profile",
                 "coffee flavor profile", "coffee flavour profile", "tasting profile", "cup profile", "i taste", "we taste",
+                "note de degustation", "notes de degustation", "notes de degustations",
             ]
         ),
-        (.country, ["origin", "country", "country of origin", "from"]),
+        (.country, ["origin", "country", "country of origin", "from", "pays", "origine"]),
         (.region, ["region", "growing region", "area"]),
         (
             .producer,
             [
                 "producer", "producers", "farmer", "farmers", "grower", "growers", "farm", "finca", "estate", "washing station",
-                "station", "cooperative", "co-op", "coop", "mill",
+                "station", "cooperative", "co-op", "coop", "mill", "producteur", "producteurs", "ferme",
             ]
         ),
-        (.variety, ["variety", "varietal", "varieties", "varietals", "cultivar", "cultivars"]),
-        (.process, ["process", "processing", "processing method"]),
+        (.variety, ["variety", "varietal", "varieties", "varietals", "cultivar", "cultivars", "variete", "varietes"]),
+        (.process, ["process", "processing", "processing method", "procede", "methode de sechage", "sechage"]),
         (.roastDate, ["roasted", "roasted on", "roast date", "date roasted", "roasted date"]),
         (.weight, ["net wt", "net wt.", "net weight", "weight", "net"]),
+    ]
+
+    /// Labels for what the app doesn't keep, so what's under or beside one
+    /// isn't taken for another field's.
+    private static let otherLabels: Set<String> = [
+        "roast", "roast level", "roast profile", "altitude", "elevation", "masl", "harvest", "recipe", "recette", "torrefaction",
+        "recolte", "methode de",
     ]
 
     private static func field(labelled label: String) -> Field? {
         let folded = fold(label).trimmingCharacters(in: .whitespaces)
         return labels.first { $0.1.contains(folded) }?.0
+    }
+
+    /// Whether the text is only a label for a field: "VARIETY", "Notes:".
+    static func isFieldLabel(_ text: String) -> Bool {
+        field(labelled: text.trimmingCharacters(in: .whitespaces.union([":"]))) != nil
+    }
+
+    /// Whether the text is only labels: a field's, one the app doesn't
+    /// keep, or several ("VARIÉTÉ/ RÉGION/ ALTITUDE").
+    static func isLabel(_ text: String) -> Bool {
+        let parts = text.split(separator: "/").map { fold($0.trimmingCharacters(in: .whitespaces.union([":"]))) }.filter { !$0.isEmpty }
+        return !parts.isEmpty && parts.allSatisfy { otherLabels.contains($0) || field(labelled: $0) != nil }
     }
 
     /// The fields given as "Label: value", "Label value" for a roast date or
@@ -88,7 +126,7 @@ extension BagLabel {
         // A sentence names a variety's parents too ("a cross between Pacas and…"), and a
         // process's steps ("before being pulped"): only its first variety, and no process
         case .variety: found.variety = isSentence ? names(in: value, from: varieties).first ?? "" : tidy(value)
-        case .process: found.process = isSentence ? "" : tidy(value)
+        case .process: found.process = isSentence ? "" : tidy(value, name: true)
         case .roastDate: found = roastDate(value, today: today, monthFirst: monthFirst)
         case .weight: found.weightGrams = weight(in: value)
         }
@@ -146,7 +184,7 @@ extension BagLabel {
     /// in brackets, and only its lead when that's followed by a colon:
     /// "Washed: Fermented in open concrete tanks…" is "Washed".
     private static func cleaned(_ value: String) -> String {
-        let value = firstSentence(withoutAsides(value))
+        let value = withoutAltitude(firstSentence(withoutAsides(value)))
         guard let colon = value.firstIndex(of: ":"), value[..<colon].split(separator: " ").count <= 4 else { return value }
         return String(value[..<colon])
     }
@@ -154,6 +192,11 @@ extension BagLabel {
     /// Without asides in brackets: "Landrace(most varietals in Ethiopia are…)".
     private static func withoutAsides(_ text: String) -> String {
         text.replacingOccurrences(of: #"\s*\([^)]*\)?"#, with: "", options: .regularExpression)
+    }
+
+    /// Without an altitude after it: "Valle del Cauca 1700-2000m".
+    private static func withoutAltitude(_ text: String) -> String {
+        text.replacingOccurrences(of: #"(?i)[\s,/]*\+?\d[\d.,\s–-]*m(?:asl)?$"#, with: "", options: .regularExpression)
     }
 
     /// Fills the draft's empty fields from `found`, as stated unless `found`
@@ -171,10 +214,11 @@ extension BagLabel {
     }
 
     /// Up to the end of the first sentence: a page's "Process: Washed. The
-    /// cherries are…" is "Washed".
+    /// cherries are…" is "Washed". An initial's full stop doesn't end one:
+    /// "Jobneel C. Dios".
     private static func firstSentence(_ text: String) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
-        guard let end = trimmed.range(of: ". ") else { return trimmed }
+        guard let end = trimmed.range(of: #"(?<!\b\p{Lu})\. "#, options: .regularExpression) else { return trimmed }
         return String(trimmed[..<end.lowerBound])
     }
 
@@ -185,7 +229,9 @@ extension BagLabel {
     private static func recognised(_ lines: [String], today: String, monthFirst: Bool) -> BagDraft {
         var draft = BagDraft()
         draft.country = lines.lazy.compactMap { names(in: $0, from: countries).first }.first ?? ""
-        draft.region = lines.lazy.compactMap { names(in: $0, from: regions).first }.first ?? ""
+        draft.region =
+            lines.lazy.compactMap { place(in: $0)?.region }.first
+            ?? lines.lazy.compactMap { names(in: $0, from: regions).first }.first ?? ""
         draft.variety = lines.lazy.map { names(in: $0, from: varieties).joined(separator: ", ") }.first { !$0.isEmpty } ?? ""
         draft.process = lines.lazy.compactMap(process(in:)).first ?? ""
         draft.notes = lines.lazy.compactMap(notes(in:)).first ?? ""
@@ -202,7 +248,9 @@ extension BagLabel {
     /// The names from `list` in `text`, in the order they're printed; a name
     /// inside a longer one ("Bourbon" in "Pink Bourbon") isn't counted again.
     static func names(in text: String, from list: [Name]) -> [String] {
-        let folded = fold(text)
+        // "SL28/34" is SL28 and SL34
+        let folded = fold(text).replacingOccurrences(
+            of: #"\b(sl[ -]?28) ?(?:/|&|\+|and) ?34\b"#, with: "$1/sl34", options: .regularExpression)
         let found = list.flatMap { name in
             ([fold(name.name)] + name.spellings).compactMap { spelling in
                 ranges(of: spelling, in: folded).map { (name: name.name, range: $0) }.first
@@ -253,9 +301,11 @@ extension BagLabel {
     static func notes(in line: String) -> String? {
         guard !line.contains(where: \.isNumber), !line.contains(":") else { return nil }
         let items = line.split { listSeparators.contains($0) }.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        guard items.count >= 2,
+        guard items.count >= 2, !isLabel(line),
             // A cut-off "al" at the photo's edge isn't a note
-            items.allSatisfy({ $0.split(separator: " ").count <= 3 && $0.filter(\.isLetter).count >= 3 }),
+            items.flatMap({ $0.split(separator: "&") }).allSatisfy({
+                $0.split(separator: " ").count <= 3 && $0.filter(\.isLetter).count >= 3
+            }),
             [countries, regions, varieties].allSatisfy({ names(in: line, from: $0).isEmpty }),
             process(in: line) == nil
         else { return nil }
@@ -276,6 +326,15 @@ extension BagLabel {
             let bare = String(word.filter(\.isLetter)).lowercased()
             if codes.contains(bare) { return word.uppercased() }
             return word.contains(where: \.isNumber) ? String(word) : word.capitalized
+        }
+        .joined(separator: " ")
+    }
+
+    /// "Los Pirineos" for a name in small capitals, read as "Los PIRINEOS".
+    static func withoutSmallCapitals(_ name: String) -> String {
+        guard name != name.uppercased() else { return name }
+        return name.split(separator: " ", omittingEmptySubsequences: false).map { word in
+            word.count >= 5 && word.allSatisfy(\.isUppercase) ? word.capitalized : String(word)
         }
         .joined(separator: " ")
     }

@@ -28,7 +28,7 @@ import Testing
     @Test func readsTheOriginsListedTogether() {
         let gwo = details(LabelPhotos.gwo)
         #expect(gwo.country == "Kenya")
-        #expect(gwo.variety == "Ruiru 11, SL28, Batian")
+        #expect(gwo.variety == "Ruiru 11, SL28, SL34, Batian")
         #expect(gwo.process == "Washed")
         #expect(gwo.notes == "Rhubarb, cranberry, hibiscus")
 
@@ -45,7 +45,7 @@ import Testing
         #expect([hanan.country, hanan.variety, hanan.process] == ["Ethiopia", "Landrace", "Natural"])
         #expect(hanan.notes == "Dried Fig, Blueberry, Black Tea")
         let pepe = details(LabelPhotos.septemberPepe)
-        #expect([pepe.country, pepe.variety, pepe.process] == ["Ecuador", "Mejorado", ""])
+        #expect([pepe.country, pepe.variety, pepe.process] == ["Ecuador", "Mejorado", "Rainbow Wave"])
     }
 
     @Test func takesAStampedDateAndSkipsCutOffText() {
@@ -180,6 +180,11 @@ import Testing
             "Ayele Tulu - Bare Station - White Honey Process Landrace Ethiopia - 120g": "Ayele Tulu Bare Station",
             "Lady in Red": "Lady in Red",
             "La Fortuna": "La Fortuna",
+            // Tanat puts details in square brackets, but also what tells a producer's coffees apart
+            "Finca Capri [Chiroso Washed]": "Finca Capri",
+            "Henry Bonilla [Flor di Jamaica]": "Henry Bonilla Flor di Jamaica",
+            "Finca 1890 [Geisha Traditional Washed] USA": "Finca 1890",
+            "BOP GN-02 - Hacienda La Esmeralda [Geisha Natural] Panama": "BOP GN-02 Hacienda La Esmeralda",
         ]
         for (heading, name) in names {
             #expect(BagLabel.coffeeName(inHeading: heading) == name, "\(heading)")
@@ -272,6 +277,12 @@ import Testing
         #expect(BagLabel.tidy("H&S COFFEE ROASTERS") == "H&S Coffee Roasters")
         #expect(BagLabel.tidy("TIMOR-LESTE") == "Timor-Leste")
         #expect(BagLabel.tidy("SEY") == "Sey")
+    }
+
+    @Test func putsSmallCapitalsInTitleCase() {
+        func tidied(_ coffee: String) -> String { BagLabel.Reading(roaster: "", coffee: coffee).tidied.coffee }
+        #expect(tidied("Los PIRINEOS") == "Los Pirineos")
+        #expect(tidied("Gachatha AB") == "Gachatha AB")
     }
 
     @Test func keepsCodesInCapitals() {

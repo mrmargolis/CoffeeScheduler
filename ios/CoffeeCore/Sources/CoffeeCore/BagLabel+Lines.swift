@@ -5,13 +5,15 @@ extension BagLabel {
     /// a line that's only details. "Danche | Ethiopia" gives "Danche".
     static func nameCandidate(_ line: Line) -> Line? {
         // Text running up the side of a bag is the origin and process
-        if line.height > line.width && line.text.count >= 3 { return nil }
+        if line.isSideways { return nil }
         let letters = line.text.filter(\.isLetter).count
         guard letters >= 3, letters * 2 >= line.text.filter({ !$0.isWhitespace }).count else { return nil }
         let folded = fold(line.text)
         if ["www.", ".com", "@", ":"].contains(where: folded.contains) { return nil }
         let words = wordSet(folded)
-        if !words.isDisjoint(with: labelWords) || words.isSubset(of: roasterWords) { return nil }
+        if (!words.isDisjoint(with: labelWords) && !isHeading(line.text)) || words.isSubset(of: roasterWords) { return nil }
+        // "Palestina, Colombia"
+        if place(in: line.text) != nil { return nil }
 
         // Tasting notes, and origin, variety and process, come as lists
         let segments = line.text.split { listSeparators.contains($0) }.map { $0.trimmingCharacters(in: .whitespaces) }
@@ -29,9 +31,10 @@ extension BagLabel {
         Set(folded.split { !$0.isLetter }.map(String.init))
     }
 
-    /// Lowercased, without accents, so "Jijón" on the label matches "Jijon".
+    /// Lowercased, without accents, so "Jijón" on the label matches "Jijon",
+    /// and with one kind of apostrophe, for "Bean’s".
     static func fold(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).replacingOccurrences(of: "’", with: "'")
     }
 
     /// Whether folded `text` holds folded `phrase` as whole words, so "onyx"

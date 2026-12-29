@@ -33,7 +33,11 @@ public struct BagDraft: Equatable, Sendable {
     public mutating func take(_ reading: BagLabel.Reading, knownRoasters: [String]) {
         coffee = reading.coffee
         roaster = reading.roaster
-        if knownRoasters.contains(reading.roaster) { certainty[.roaster] = .stated }
+        // Whatever its capitals: "TANAT" in the app may have been tidied to "Tanat"
+        if let known = knownRoasters.first(where: { BagLabel.fold($0) == BagLabel.fold(reading.roaster) }) {
+            roaster = known
+            certainty[.roaster] = .stated
+        }
     }
 
     /// Sets a text field to what was typed or picked by hand, which nothing

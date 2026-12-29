@@ -13,9 +13,47 @@ extension BagLabel {
     /// over a "Coffee Roasters" or "Coffee Co." line.
     static func roaster(in lines: [Line], knownRoasters: [String]) -> RoasterMatch {
         let generic = Set(lines.indices.filter { isGeneric(lines[$0]) })
-        var match = knownRoaster(in: lines, from: knownRoasters) ?? printedRoaster(in: lines, generic: generic)
+        var match =
+            knownRoaster(in: lines, from: knownRoasters) ?? wordmark(in: lines, knownRoasters: knownRoasters)
+            ?? printedRoaster(in: lines, generic: generic)
+        if match.name == nil, let logo = logoOverHeading(in: lines) ?? drawnLogo(in: lines, knownRoasters: knownRoasters) {
+            match = logo
+        }
         match.lines.formUnion(generic)
         return match
+    }
+
+    /// A logo with nothing to say it's a roaster's, "TANAT®", known by a
+    /// smaller line that names the coffee and its details.
+    private static func logoOverHeading(in lines: [Line]) -> RoasterMatch? {
+        guard let heading = lines.filter({ isHeading($0.text) }).max(by: { $0.height < $1.height }),
+            let logo = lines.indices.filter({ nameCandidate(lines[$0]) != nil }).max(by: { lines[$0].height < lines[$1].height }),
+            lines[logo].height > heading.height * 1.5
+        else { return nil }
+        return RoasterMatch(name: lines[logo].text.trimmingCharacters(in: .alphanumerics.inverted), lines: [logo])
+    }
+
+    /// A roaster whose logo is only its name, with nothing to say it's a
+    /// roaster's.
+    static func wordmark(in lines: [Line], knownRoasters: [String]) -> RoasterMatch? {
+        for name in ["Tanat", "Bean's Beans"] {
+            guard let line = lines.firstIndex(where: { letters($0.text) == letters(name) }) else { continue }
+            let known = knownRoasters.first { letters(searchName($0)) == letters(name) }
+            return RoasterMatch(name: known ?? name, lines: [line])
+        }
+        return nil
+    }
+
+    private static func letters(_ text: String) -> String {
+        fold(text).filter(\.isLetter)
+    }
+
+    /// Tim Wendelboe, whose logo is a drawing, by the line on each of its
+    /// bags: "Coffee roasted in Oslo, Norway".
+    private static func drawnLogo(in lines: [Line], knownRoasters: [String]) -> RoasterMatch? {
+        let name = "Tim Wendelboe"
+        guard let line = lines.firstIndex(where: { wordSet(fold($0.text)).isSuperset(of: ["coffee", "roasted", "oslo"]) }) else { return nil }
+        return RoasterMatch(name: knownRoaster(named: name, from: knownRoasters) ?? name, lines: [line])
     }
 
     /// The part of a roaster's name that tells it apart: without "Coffee",
@@ -98,13 +136,15 @@ extension BagLabel {
         return RoasterMatch()
     }
 
-    /// The nearest line just over this one, sharing some of its width.
+    /// The nearest line just over this one, sharing some of its width. A
+    /// script logo's tail may hang down beside it: "gwo" over "Coffee".
     private static func line(above index: Int, in lines: [Line]) -> Int? {
         let line = lines[index]
         return lines.indices.filter { other in
             let candidate = lines[other]
             let gap = candidate.y - line.top
-            return other != index && candidate.y >= line.y + line.height * 0.5
+            let hangs = !candidate.isSideways && candidate.height > line.height * 2 && candidate.middle > line.top
+            return other != index && (hangs || candidate.y >= line.y + line.height * 0.5)
                 && gap <= max(line.height, candidate.height) * 1.5 && candidate.overlapsHorizontally(line)
         }
         .min { lines[$0].y < lines[$1].y }

@@ -23,8 +23,8 @@ extension BagLabel {
             return day(year: Int(match[1] ?? ""), month: Int(match[2] ?? ""), day: Int(match[3] ?? ""), today: today)
                 .map { ($0, false) }
         }
-        // Not part of a code, as "P25Sep26-1"'s "26-1" is
-        let numeric = #"(?<![0-9a-z./-])(\d{1,2})([./-])(\d{1,2})(?:\2(\d{4}|\d{2}))?(?![0-9]|\.[0-9]|\s*(?:oz|g|kg|lb))"#
+        // Not part of a code, as "P25Sep26-1"'s "26-1" is, or a score, "FONK = 1/5"
+        let numeric = #"(?<![0-9a-z./-])(?<!=\s{0,2})(\d{1,2})([./-])(\d{1,2})(?:\2(\d{4}|\d{2}))?(?![0-9]|[./][0-9]|\s*(?:oz|g|kg|lb))"#
         if let match = groups(numeric, in: folded), match[4] != nil || standalone {
             return numericDate(
                 Int(match[1] ?? "") ?? 0, Int(match[3] ?? "") ?? 0, year: match[4].flatMap { Int($0) }, today: today,
