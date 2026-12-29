@@ -224,7 +224,8 @@ an AI assistant:
    in the chat. Talk it over from there as you like.
 2. Copy the AI's reply, or just the code block at the end of it, and paste it
    back in the same sheet. It shows the new order with any splits and
-   freezes, and nothing changes until you tap **Use order**.
+   freezes, and each bag's age at its first and last cup in that order.
+   Nothing changes until you tap **Use order**.
 
 With more coffee than you'll get to while it's good, the message has the AI
 consider splitting bags, so that more of them are started near their ready

@@ -142,4 +142,28 @@ import Testing
         #expect(result.plans == ["kenya": .split(keeping: 100)])
         #expect(result.unusable.isEmpty)
     }
+
+    // MARK: - Trying a proposal
+
+    /// Each bag's run through the schedule, as (bag, start, end) in order.
+    private func runs(_ days: [ScheduleDay]) -> [String] {
+        Scheduler.partRuns(days).values.sorted { $0.start < $1.start }.map { "\($0.beanID) \($0.start)–\($0.end)" }
+    }
+
+    @Test(arguments: [
+        "kenya | Kenya\nhuila | Huila\nguji | Guji",
+        "guji | Guji | keep 100 g\nhuila | Huila\nkenya | Kenya\nguji-rest | Guji",
+        "kenya | Kenya | freeze until 2026-02-10\nguji | Guji | freeze last 100 g\nhuila | Huila",
+    ])
+    func triesAProposalAsUsingItWould(reply: String) throws {
+        try store.reorderQueue(["huila"])
+        let proposal = try proposal(reply)
+        let tried = try store.schedule(start: today, end: "2026-03-31", today: today, trying: proposal)
+        // Nothing is saved
+        #expect(try store.schedule(start: today, end: "2026-03-31", today: today) != tried)
+        #expect(try beans().allSatisfy { $0.breaks.isEmpty && !$0.isFrozen && $0.freezeAfterGrams == nil })
+
+        try store.use(proposal, today: today)
+        #expect(runs(tried) == runs(try store.schedule(start: today, end: "2026-03-31", today: today)))
+    }
 }

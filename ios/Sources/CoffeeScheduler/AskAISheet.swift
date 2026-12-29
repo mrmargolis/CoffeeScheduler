@@ -103,9 +103,10 @@ private struct ProposalSection: View {
     let proposal: QueueProposal
 
     var body: some View {
+        let runs = model.runs(trying: proposal)
         Section {
             ForEach(Array(proposal.parts.enumerated()), id: \.element.id) { index, part in
-                row(part, position: index + 1)
+                row(part, position: index + 1, run: runs[part.id])
             }
         } header: {
             Text("New order")
@@ -118,11 +119,19 @@ private struct ProposalSection: View {
                 if !proposal.unknown.isEmpty {
                     Text("Not in your queue, so left out: \(proposal.unknown.joined(separator: ", ")).")
                 }
+                if !inFreezer.isEmpty {
+                    Text("In the freezer with no thaw date, so not in the order: \(inFreezer.joined(separator: ", ")).")
+                }
             }
         }
     }
 
-    private func row(_ part: QueuePart<Bean>, position: Int) -> some View {
+    /// Bags in the freezer with no date to come out, which the AI was told to leave out.
+    private var inFreezer: [String] {
+        model.activeBeans.filter { $0.isFrozen && $0.plannedThawDate?.isEmpty != false }.map(\.name)
+    }
+
+    private func row(_ part: QueuePart<Bean>, position: Int, run: BagRun?) -> some View {
         HStack(spacing: 12) {
             if part.isRest {
                 RestTile(order: position, color: model.rail(part.bean.roaster), size: 32)
@@ -132,6 +141,7 @@ private struct ProposalSection: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(part.bean.name).font(.headline).lineLimit(1)
                 Text(detail(part)).font(.footnote).foregroundStyle(Theme.text2)
+                ageText(part, run: run).font(.footnote).monospacedDigit()
                 if !part.isRest, let plan = proposal.plans[part.bean.id] { change(plan, to: part.bean) }
             }
         }
@@ -153,6 +163,26 @@ private struct ProposalSection: View {
         }
         .font(.footnote.weight(.semibold))
         .foregroundStyle(Theme.accent)
+    }
+
+    /// "Age day 18–32", in the queue's warning colour once its last cup is
+    /// old, and for a part that ends with the rest of the bag frozen, when:
+    /// "Age day 18–32 · freezes last 100 g Jan 12". "Not scheduled" for a
+    /// part the schedule doesn't reach.
+    private func ageText(_ part: QueuePart<Bean>, run: BagRun?) -> Text {
+        guard let run, let age = part.bean.ageRange(start: run.start, finish: run.end, today: model.today) else {
+            return Text("Not scheduled").foregroundStyle(Theme.text2)
+        }
+        var text = "Age \(Format.ages(age))"
+        if let grams = frozenGrams(part) { text += " · freezes last \(Format.grams(grams)) g \(Format.shortDay(run.end))" }
+        return Text(text).foregroundStyle(age.finish > BeanDetail.oldFinishAge ? Theme.gapText : Theme.text2)
+    }
+
+    /// What goes in the freezer once the part is drunk: the bag's last part,
+    /// when it's set to freeze what's left.
+    private func frozenGrams(_ part: QueuePart<Bean>) -> Double? {
+        guard part.until == nil, !part.bean.isFrozen, let after = part.bean.freezeAfterGrams else { return nil }
+        return part.bean.weightGrams - after
     }
 
     /// "Onyx · thaws Oct 27", "Square Mile · not in the reply".

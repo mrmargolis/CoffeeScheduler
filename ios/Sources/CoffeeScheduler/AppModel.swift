@@ -363,4 +363,14 @@ extension AppModel {
     func useProposal(_ proposal: QueueProposal) -> String? {
         saveFromForm { try $0.use(proposal, today: today) }
     }
+
+    /// Each part's run through the schedule were the proposal used, by part
+    /// ID; empty if the schedule can't be read.
+    func runs(trying proposal: QueueProposal) -> [String: BagRun] {
+        guard let store else { return [:] }
+        let start = DateUtils.firstOfMonth(DateUtils.addMonths(today, -2))
+        let end = DateUtils.addMonths(today, 4)
+        guard let days = try? store.schedule(start: start, end: end, today: today, trying: proposal) else { return [:] }
+        return Scheduler.partRuns(days)
+    }
 }
