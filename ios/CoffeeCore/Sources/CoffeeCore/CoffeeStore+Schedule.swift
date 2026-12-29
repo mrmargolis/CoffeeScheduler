@@ -5,16 +5,56 @@ extension CoffeeStore {
 
     /// Project the schedule between two dates. Mirrors `loadScheduleData`.
     public func schedule(start: String, end: String, today: String) throws -> [ScheduleDay] {
+        try schedule(start: start, end: end, today: today, beans: schedulerBeans(today: today))
+    }
+
+    /// The schedule as it would be with `proposal` used, without saving it.
+    /// A split bag's rest is keyed by its stand-in break, as in the proposal.
+    public func schedule(start: String, end: String, today: String, trying proposal: QueueProposal) throws -> [ScheduleDay] {
+        try schedule(start: start, end: end, today: today, beans: Self.planned(schedulerBeans(today: today), by: proposal))
+    }
+
+    private func schedule(start: String, end: String, today: String, beans: [Scheduler.Bean]) throws -> [ScheduleDay] {
         try Scheduler.computeSchedule(
             startDate: start,
             endDate: end,
             dailyConsumptionGrams: settings().dailyConsumptionGrams,
-            beans: schedulerBeans(today: today),
+            beans: beans,
             actualBrews: brews(from: start, to: end),
             today: today,
             skipDays: skipDays(from: start, to: end),
             consumptionOverrides: dayOverrides(from: start, to: end)
         )
+    }
+
+    /// The bags with the proposal's splits and freezes made, numbered in its
+    /// order as `use` would: the parts it names, then any other manual
+    /// positions in their order.
+    private static func planned(_ beans: [Scheduler.Bean], by proposal: QueueProposal) -> [Scheduler.Bean] {
+        let planned = Dictionary(proposal.parts.map { ($0.bean.id, $0.bean) }) { first, _ in first }
+        var beans = beans.map { bean in
+            guard let plan = planned[bean.id] else { return bean }
+            var bean = bean
+            bean.breaks = plan.breaks
+            bean.freezeAfterGrams = plan.freezeAfterGrams
+            bean.isFrozen = plan.isFrozen
+            bean.plannedThawDate = plan.plannedThawDate
+            bean.frozenDays = plan.frozenDays
+            return bean
+        }
+        let manual = beans.flatMap { bean in
+            [(bean.id, bean.displayOrder)] + bean.breaks.map { (QueuePart<Scheduler.Bean>.key(breakID: $0.id), $0.displayOrder) }
+        }
+        let others = manual.compactMap { id, order in order.map { (id, $0) } }
+            .sorted { $0.1 < $1.1 }.map(\.0).filter { !proposal.ids.contains($0) }
+        let order = Dictionary((proposal.ids + others).enumerated().map { ($1, $0 + 1) }) { first, _ in first }
+        for i in beans.indices {
+            beans[i].displayOrder = order[beans[i].id]
+            for j in beans[i].breaks.indices {
+                beans[i].breaks[j].displayOrder = order[QueuePart<Scheduler.Bean>.key(breakID: beans[i].breaks[j].id)]
+            }
+        }
+        return beans
     }
 
     /// All beans (including archived) so past brews can resolve names.

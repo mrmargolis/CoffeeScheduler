@@ -16,6 +16,35 @@ extension CoffeeStore {
         }
     }
 
+    /// Split and freeze bags as `proposal` plans, and put the queue in its
+    /// order: all of it, or none if any of it fails.
+    public func use(_ proposal: QueueProposal, today: String) throws {
+        try db.transaction {
+            var ids = proposal.ids
+            for (beanID, plan) in proposal.plans.sorted(by: { $0.key < $1.key }) {
+                guard let weight = try db.query("SELECT weight_grams FROM beans WHERE id = ?", [.text(beanID)]).first?.double("weight_grams")
+                else { throw BeanSettingsError.notFound }
+                switch plan {
+                case .split(let grams):
+                    let breakID = try addBreak(beanID: beanID, afterGrams: weight - grams)
+                    // The rest takes its stand-in's place
+                    if let index = proposal.parts.firstIndex(where: { $0.bean.id == beanID && $0.isRest }) {
+                        ids[index] = QueuePart<Bean>.key(breakID: breakID)
+                    }
+                case .freezeLast(let grams):
+                    try db.run("UPDATE beans SET freeze_after_grams = ? WHERE id = ?", [.double(weight - grams), .text(beanID)])
+                case .freeze(let date):
+                    try db.run("UPDATE beans SET is_frozen = 1, planned_thaw_date = ? WHERE id = ?", [.text(date), .text(beanID)])
+                    try db.run(
+                        "INSERT INTO freeze_events (bean_id, event_type, event_date) VALUES (?, 'freeze', ?)",
+                        [.text(beanID), .text(today)])
+                }
+            }
+            let others = try manuallyOrdered().filter { !ids.contains($0) }
+            try number(ids + others)
+        }
+    }
+
     /// Move a bag in the queue, as dragging it does. `ids` is the queue as it
     /// now shows: the moved bag and the bags above it are numbered in that
     /// order so they stay put, and the bags below it that were in automatic

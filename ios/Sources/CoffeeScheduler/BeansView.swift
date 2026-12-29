@@ -5,7 +5,8 @@ import SwiftUI
 /// a card per bag, and one for the rest of a bag after each break. Finished
 /// bags aren't listed; BeanConqueror is the place to look back. Reorder drags
 /// bags and rests into a manual order; swipe a bag to freeze or thaw it,
-/// take a break from it, or put it back in automatic order.
+/// take a break from it, or put it back in automatic order. Ask AI
+/// gets an order from a chat with an assistant.
 struct BeansView: View {
     @Environment(AppModel.self) private var model
     @State private var confirmingFreeze: Bean?
@@ -14,6 +15,7 @@ struct BeansView: View {
     @State private var addingBag = false
     @State private var breaking: BreakDraft?
     @State private var showingHelp = false
+    @State private var askingAI = false
 
     /// Taps on the Beans tab while it's showing: see `scrollsToTop`.
     let retaps: Int
@@ -31,12 +33,7 @@ struct BeansView: View {
                 List {
                     Group {
                         header(queue: queue, frozen: frozen).id(ScrollTop.id)
-                        HStack(spacing: 0) {
-                            SectionLabel(title: "Queue")
-                            // A picture of the queue and freezer to post
-                            if !model.activeBeans.isEmpty { ShareBeansLink().padding(.vertical, -12) }
-                        }
-                        .padding(.horizontal, 4)
+                        queueHeading
                         if isReordering {
                             note("Drag to set the order the schedule drinks them in. A dashed row is the rest of a bag after its break.")
                         }
@@ -75,10 +72,30 @@ struct BeansView: View {
             .freezeConfirmation(for: $confirmingFreeze)
             .breakDialog($breaking)
             .fullScreenCover(isPresented: $addingBag) { AddBagView() }
+            .sheet(isPresented: $askingAI) { NavigationStack { AskAISheet() } }
         }
     }
 
     private var isReordering: Bool { editMode == .active }
+
+    private var queueHeading: some View {
+        HStack(spacing: 0) {
+            SectionLabel(title: "Queue")
+            if !isReordering && QueueAdvice.parts(of: model.activeBeans).count > 1 {
+                Button("Ask AI") { askingAI = true }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .padding(.vertical, -12)
+                    .accessibilityHint("Gets advice on the order to drink your bags in")
+            }
+            // A picture of the queue and freezer to post
+            if !model.activeBeans.isEmpty { ShareBeansLink().padding(.vertical, -12) }
+        }
+        .padding(.horizontal, 4)
+    }
 
     private func header(queue: [Bean], frozen: [Bean]) -> some View {
         var counts = ["\(queue.count) in the queue"]
