@@ -17,6 +17,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# GitHub is sometimes short of Apple silicon runners and cancels a job that has
+# waited 15 minutes for one. retry-runners.yml re-runs such a job, and each
+# attempt asks for the other kind of Mac: the simulator jobs start on Apple
+# silicon, and the one that only compiles starts on Intel.
 jobs:
   lint:
     # Formatting (swift format, from the image's toolchain) and the style,
@@ -64,27 +68,11 @@ jobs:
               ($files[] | "| \(.filename | split("/") | last) | \(.summary.lines.count) | \((.summary.lines.percent * 10 | round) / 10)% |")
           ' "$(swift test --show-codecov-path)" >> "$GITHUB_STEP_SUMMARY"
 
-  app-build:
-    # Type-checks the SwiftUI app against the iOS SDK. Day-to-day builds use
-    # xtool on Linux; this just catches breakage without needing a device.
-    name: App build (iOS SDK)
-    runs-on: macos-26
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: ios
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: xcodebuild -version
-      - run: xcodebuild build -scheme CoffeeScheduler-Package -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
-
   screenshots:
     # Renders each screen over sample data on an iOS Simulator and uploads
     # the PNGs as the "screenshots" artifact.
     name: Screenshots (iOS Simulator)
-    runs-on: macos-26
+    runs-on: ${{ contains(fromJSON('["2", "4"]'), github.run_attempt) && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 30
     defaults:
       run:
@@ -115,7 +103,7 @@ jobs:
     # drive it with XCUITest. A Swift package can't host UI tests, so this
     # generates a small Xcode project (ios/E2E/project.yml) with XcodeGen.
     name: E2E tests (iOS Simulator)
-    runs-on: macos-26
+    runs-on: ${{ contains(fromJSON('["2", "4"]'), github.run_attempt) && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 40
     defaults:
       run:
@@ -151,15 +139,19 @@ jobs:
           path: ${{ runner.temp }}/e2e.xcresult
           retention-days: 14
 
-  intents-metadata:
+  app-build:
+    # Type-checks the SwiftUI app against the iOS SDK. Day-to-day builds use
+    # xtool on Linux; this just catches breakage without needing a device.
+    #
+    # Then the App Intents metadata, in the same job to need one Mac fewer.
     # The widget's buttons and the Siri phrases run App Intents, and iOS
     # finds those through a Metadata.appintents bundle that only Xcode's
     # build generates. This builds the app and the widget with Xcode and
     # uploads their bundles; the copies xtool ships are in
     # ios/Support/IntentsMetadata/<target>/Metadata.appintents, and the job
     # fails when those have fallen behind the intents in the code.
-    name: Intents metadata
-    runs-on: macos-26
+    name: App build and intents metadata
+    runs-on: ${{ contains(fromJSON('["2", "4"]'), github.run_attempt) && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 30
     defaults:
       run:
@@ -168,6 +160,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - run: xcodebuild -version
+      - name: Build the package against the iOS SDK
+        run: xcodebuild build -scheme CoffeeScheduler-Package -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
       - uses: ./.github/actions/xcodegen
       - name: Build the app and the widget with Xcode
         run: |
