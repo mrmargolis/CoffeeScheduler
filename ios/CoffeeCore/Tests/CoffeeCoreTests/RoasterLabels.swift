@@ -2,8 +2,8 @@ import Testing
 
 @testable import CoffeeCore
 
-/// Labels as five roasters print them in late 2026, transcribed from the
-/// pictures on their product pages: each line's text and where it sits, and
+/// Labels as roasters print them in late 2026, transcribed from the pictures
+/// on their product pages and from photos of bags: each line's text and where it sits, and
 /// what the label says, checked against the page.
 struct RoasterLabel: Sendable, CustomTestStringConvertible {
     let name: String
@@ -30,7 +30,7 @@ struct RoasterLabel: Sendable, CustomTestStringConvertible {
 }
 
 /// A line by its left, top, width and height in pixels.
-private func at(_ x: Double, _ y: Double, _ width: Double, _ height: Double, _ text: String) -> BagLabel.Line {
+func at(_ x: Double, _ y: Double, _ width: Double, _ height: Double, _ text: String) -> BagLabel.Line {
     BagLabel.Line(text, x: x, y: y, width: width, height: height)
 }
 
@@ -42,7 +42,7 @@ extension RoasterLabel {
         self.expected = label.expected
     }
 
-    static let all = september + hAndS + timWendelboe + tanat
+    static let all = photos + september + hAndS + timWendelboe + tanat
 
     // MARK: September: the logo over a band, the origin, variety and process running up its side
 
@@ -91,7 +91,7 @@ extension RoasterLabel {
             ])
     }
 
-    // MARK: H&S: the coffee between its farm and origin on one side, stacked notes over a table on the other
+    // MARK: H&S: its website's two pictures of each coffee (its bag is in RoasterLabelPhotos)
 
     static let hAndS = [
         hAndSFront("Bernie Uhe", farm: "EL DORADO AUCTION LOT", ["BERNIE UHE"], place: "Loja, Ecuador", ["Loja", "Ecuador"]),
@@ -117,7 +117,7 @@ extension RoasterLabel {
         }
         let printed = [at(60, 42, 170, 11, farm)] + titles + [at(75, 65 + Double(title.count) * 29, 140, 17, place)]
         return RoasterLabel(
-            "H&S \(coffee), front", size: (290, 290), printed, [.coffee: coffee, .region: origin[0], .country: origin[1]])
+            "H&S \(coffee), website", size: (290, 290), printed, [.coffee: coffee, .region: origin[0], .country: origin[1]])
     }
 
     private static func hAndSBack(_ notes: [String], _ list: String, _ variety: String, _ process: String, _ read: String) -> RoasterLabel {
@@ -131,7 +131,7 @@ extension RoasterLabel {
             return [at(40, top, 53, 11, row.0), at(113, top - 2, Double(row.1.count) * 7, 15, row.1)]
         }
         return RoasterLabel(
-            "H&S \(list), back", size: (290, 290), stack + table, [.notes: list, .variety: variety, .process: read])
+            "H&S \(list), website details", size: (290, 290), stack + table, [.notes: list, .variety: variety, .process: read])
     }
 
     // MARK: Tim Wendelboe: no name but the logo's, and details in lines of prose

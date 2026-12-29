@@ -50,7 +50,7 @@ extension BagLabel {
 
     /// "Process: Washed" for "Process - Washed", or for "PROCESS washed",
     /// whose label is told from the value by its capitals.
-    private static func labelBesideValue(_ text: String) -> String? {
+    static func labelBesideValue(_ text: String) -> String? {
         if let dash = text.range(of: " - "), isFieldLabel(String(text[..<dash.lowerBound])) {
             return text[..<dash.lowerBound] + ": " + text[dash.upperBound...]
         }
@@ -101,7 +101,7 @@ extension BagLabel {
 
     /// The nearest line under this one that starts about where it does or
     /// sits across its middle, no further than `within` of its height.
-    private static func lineBelow(_ index: Int, in lines: [Line], within: Double) -> Int? {
+    static func lineBelow(_ index: Int, in lines: [Line], within: Double) -> Int? {
         let line = lines[index]
         return lines.indices.filter { other in
             let candidate = lines[other]
@@ -120,30 +120,6 @@ extension BagLabel {
         return abs(next.x - line.x) < line.height * 2 && next.height > line.height * 0.7 && next.height < line.height * 1.4
             && !isLabel(next.text) && !next.text.contains(":") && producedBy(next.text) == nil && labelBesideValue(next.text) == nil
             && place(in: next.text) == nil && !["roast", "net ", "best "].contains(where: folded.hasPrefix)
-    }
-
-    // MARK: Notes stacked one to a line
-
-    /// Tasting notes printed one to a line over a table of details, as the
-    /// back of an H&S bag has them: three or more lines, the biggest there
-    /// are, spaced further apart than a name that wraps.
-    static func stackedNotes(in lines: [Line], besides others: Set<Int>) -> [Int] {
-        let isTable = lines.contains { isFieldLabel($0.text) || labelBesideValue($0.text) != nil }
-        let candidates = lines.indices.filter { !others.contains($0) && isNote(lines[$0]) }
-        guard isTable, let tallest = candidates.map({ lines[$0].height }).max() else { return [] }
-        let stack = candidates.filter { lines[$0].height >= tallest * 0.8 }.sorted { lines[$0].top > lines[$1].top }
-        let isStacked = zip(stack, stack.dropFirst()).allSatisfy { upper, lower in
-            let (upper, lower) = (lines[upper], lines[lower])
-            let gap = (upper.y - lower.top) / tallest
-            let isAligned = abs(upper.x - lower.x) < 0.03 || abs(upper.x + upper.width / 2 - lower.x - lower.width / 2) < 0.05
-            return isAligned && gap > 0.8 && gap < 3
-        }
-        return stack.count >= 3 && stack.count <= 6 && isStacked ? stack : []
-    }
-
-    private static func isNote(_ line: Line) -> Bool {
-        !line.text.contains(where: \.isNumber) && line.text.split(separator: " ").count <= 3 && !isLabel(line.text)
-            && nameCandidate(line) != nil && names(in: line.text, from: countries + varieties).isEmpty
     }
 
     // MARK: Text running up the side
@@ -188,6 +164,8 @@ extension BagLabel {
 
 extension BagLabel.Line {
     var middle: Double { y + height / 2 }
+
+    var isCapitals: Bool { text == text.uppercased() }
 
     /// Whether the text runs up or down the bag.
     var isSideways: Bool { height > width && text.count >= 3 }

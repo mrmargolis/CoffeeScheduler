@@ -13,8 +13,10 @@ extension BagLabel {
     /// over a "Coffee Roasters" or "Coffee Co." line.
     static func roaster(in lines: [Line], knownRoasters: [String]) -> RoasterMatch {
         let generic = Set(lines.indices.filter { isGeneric(lines[$0]) })
-        var match = knownRoaster(in: lines, from: knownRoasters) ?? printedRoaster(in: lines, generic: generic)
-        if match.name == nil, let logo = logoOverHeading(in: lines) ?? roasterWithoutAName(in: lines, knownRoasters: knownRoasters) {
+        var match =
+            knownRoaster(in: lines, from: knownRoasters) ?? wordmark(in: lines, knownRoasters: knownRoasters)
+            ?? printedRoaster(in: lines, generic: generic)
+        if match.name == nil, let logo = logoOverHeading(in: lines) ?? drawnLogo(in: lines, knownRoasters: knownRoasters) {
             match = logo
         }
         match.lines.formUnion(generic)
@@ -31,16 +33,27 @@ extension BagLabel {
         return RoasterMatch(name: lines[logo].text.trimmingCharacters(in: .alphanumerics.inverted), lines: [logo])
     }
 
-    /// A roaster whose bags don't say that's what it is: Tanat, whose logo
-    /// is just its name, and Tim Wendelboe, whose logo is a drawing, by the
-    /// line on each of its bags, "Coffee roasted in Oslo, Norway".
-    private static func roasterWithoutAName(in lines: [Line], knownRoasters: [String]) -> RoasterMatch? {
-        for (index, line) in lines.enumerated() {
-            let words = wordSet(fold(line.text))
-            let name = words == ["tanat"] ? "Tanat" : words.isSuperset(of: ["coffee", "roasted", "oslo"]) ? "Tim Wendelboe" : nil
-            if let name { return RoasterMatch(name: knownRoaster(named: name, from: knownRoasters) ?? name, lines: [index]) }
+    /// A roaster whose logo is only its name, with nothing to say it's a
+    /// roaster's.
+    static func wordmark(in lines: [Line], knownRoasters: [String]) -> RoasterMatch? {
+        for name in ["Tanat", "Bean's Beans"] {
+            guard let line = lines.firstIndex(where: { letters($0.text) == letters(name) }) else { continue }
+            let known = knownRoasters.first { letters(searchName($0)) == letters(name) }
+            return RoasterMatch(name: known ?? name, lines: [line])
         }
         return nil
+    }
+
+    private static func letters(_ text: String) -> String {
+        fold(text).filter(\.isLetter)
+    }
+
+    /// Tim Wendelboe, whose logo is a drawing, by the line on each of its
+    /// bags: "Coffee roasted in Oslo, Norway".
+    private static func drawnLogo(in lines: [Line], knownRoasters: [String]) -> RoasterMatch? {
+        let name = "Tim Wendelboe"
+        guard let line = lines.firstIndex(where: { wordSet(fold($0.text)).isSuperset(of: ["coffee", "roasted", "oslo"]) }) else { return nil }
+        return RoasterMatch(name: knownRoaster(named: name, from: knownRoasters) ?? name, lines: [line])
     }
 
     /// The part of a roaster's name that tells it apart: without "Coffee",

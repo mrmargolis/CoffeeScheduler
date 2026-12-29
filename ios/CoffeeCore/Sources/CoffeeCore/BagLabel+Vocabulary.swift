@@ -32,10 +32,10 @@ extension BagLabel {
             // Kenya
             ("Nyeri", []), ("Kirinyaga", []), ("Embu", []), ("Murang'a", ["muranga"]), ("Kiambu", []), ("Meru", []),
             // Ecuador, Peru, Bolivia
-            ("Pichincha", []), ("Loja", []), ("Zamora", []), ("Imbabura", []), ("Cajamarca", []), ("Cusco", []),
+            ("Pichincha", []), ("Loja", []), ("Zamora-Chinchipe", []), ("Zamora", []), ("Imbabura", []), ("Cajamarca", []), ("Cusco", []),
             ("Puno", []), ("Amazonas", []), ("Junín", []), ("San Martín", []), ("Caranavi", []),
             // Central America and Mexico
-            ("Boquete", []), ("Chiriquí", []), ("Volcán", []), ("Antigua", []), ("Huehuetenango", []),
+            ("Boquete", []), ("Chiriquí", []), ("Volcán Atitlán", []), ("Volcán", []), ("Antigua", []), ("Huehuetenango", []),
             ("Acatenango", []), ("Atitlán", []), ("Cobán", []), ("Tarrazú", []), ("West Valley", []),
             ("Central Valley", []), ("Naranjo", []), ("Santa Barbara", []), ("Marcala", []), ("Copán", []),
             ("Ocotepeque", []), ("La Paz", []), ("Intibucá", []), ("Comayagua", []), ("Jinotega", []),
@@ -57,12 +57,13 @@ extension BagLabel {
         [
             ("Gesha", ["geisha"]), ("Marageisha", ["maragesha"]), ("Pink Bourbon", ["bourbon rose"]), ("Red Bourbon", []), ("Yellow Bourbon", []),
             ("Bourbon Aji", ["aji"]),
-            ("Bourbon", []), ("Typica", []), ("Caturra", []), ("Catuai", ["catuaí"]), ("Pacas", []),
+            ("Bourbon", []), ("Typica", []), ("Typica Mejorado", []), ("Blue Mountain", []),
+            ("Caturra", []), ("Red Caturra", []), ("Yellow Caturra", []), ("Catuai", []), ("Red Catuai", []), ("Yellow Catuai", []), ("Pacas", []),
             ("Pacamara", []), ("Maragogype", ["maragogipe"]), ("Mundo Novo", []), ("Villa Sarchi", []), ("Castillo", []),
             ("Catimor", []), ("Sarchimor", []), ("Tabi", []), ("Sidra", []), ("Mejorado", []), ("Wush Wush", []),
             ("Chiroso", []), ("Laurina", []), ("Eugenioides", []), ("Parainema", []), ("Lempira", []),
-            ("Marsellesa", []), ("Obata", []), ("Java", []), ("Maracaturra", []), ("Bernardina", []), ("SL28", ["sl 28"]),
-            ("SL34", ["sl 34"]), ("Ruiru 11", []), ("Batian", []), ("K7", []), ("Landrace", []),
+            ("Marsellesa", []), ("Obata", []), ("Java", []), ("Maracaturra", []), ("Bernardina", []), ("SL28", ["sl 28", "sl-28"]),
+            ("SL34", ["sl 34", "sl-34"]), ("Ruiru 11", ["ruiru-11"]), ("Batian", []), ("K7", []), ("Landrace", []),
             ("Heirloom", []), ("74110", []), ("74112", []), ("74158", []), ("JARC", []), ("Kurume", []),
             ("Dega", []), ("Wolisho", []), ("Tena Biru", []), ("Welicho", []), ("Papayo", []), ("Yemenia", []),
         ]
@@ -71,7 +72,7 @@ extension BagLabel {
     /// Words that make a process on their own: "Washed", "Natural".
     static var processWords: Set<String> {
         [
-            "washed", "natural", "honey", "anaerobic", "carbonic", "hulled", "pulped", "fermented", "fermentation", "maceration",
+            "washed", "natural", "honey", "anaerobic", "carbonic", "hulled", "pulped", "ferment", "fermented", "fermentation", "maceration",
             "inoculated", "shock",
         ]
     }

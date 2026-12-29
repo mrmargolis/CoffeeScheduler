@@ -75,7 +75,7 @@ extension BagLabel {
             fold(roaster) == fold(model.roaster) && label.contains { contains($0, phrase: distinctiveName(roaster)) }
         }
         let roaster: String
-        if knownRoasters.contains(guess.roaster) {
+        if knownRoasters.contains(guess.roaster) || wordmark(in: lines, knownRoasters: knownRoasters) != nil {
             roaster = guess.roaster
         } else if let known {
             roaster = known

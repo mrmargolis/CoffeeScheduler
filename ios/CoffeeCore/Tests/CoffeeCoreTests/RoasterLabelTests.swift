@@ -28,11 +28,15 @@ import Testing
     }
 
     @Test func rejectsAModelReadingTheLabelContradicts() throws {
-        // A note or a variety off the back of a bag isn't the coffee
-        let back = "H&S Boysenberry, Red Licorice, Chamomile, back"
+        // A note or a variety off a list of details isn't the coffee
+        let back = "H&S Boysenberry, Red Licorice, Chamomile, website details"
         for coffee in ["Boysenberry", "Catimor"] {
             #expect(try checked(.init(roaster: "Boysenberry", coffee: coffee), back) == .init(roaster: "", coffee: ""), "\(coffee)")
         }
+        // Nor is a producer who's in the coffee's name the roaster
+        #expect(
+            try checked(.init(roaster: "AndCoffee", coffee: "Blueberry Cobbler"), "Bean's Beans AndCoffee Bombe, photo")
+                == .init(roaster: "Bean's Beans", coffee: "AndCoffee Bombe"))
         // The coffee isn't its own roaster
         #expect(
             try checked(.init(roaster: "Karinga", coffee: "Karinga"), "Tim Wendelboe Karinga")
@@ -47,14 +51,17 @@ import Testing
         let known = ["Wendelboe", "TANAT Coffee"]
         #expect(try draft(label("Tim Wendelboe Tatmara"), knownRoasters: known).roaster == "Wendelboe")
         #expect(try draft(label("Tanat Finca Las Flores"), knownRoasters: known).roaster == "TANAT Coffee")
+        for name in ["Beans Beans", "Bean’s Beans Coffee"] {
+            #expect(try draft(label("Bean's Beans AndCoffee Bombe, photo"), knownRoasters: [name]).roaster == name)
+        }
         let shouted = try draft(label("Tanat Finca Las Flores"), knownRoasters: ["TANAT"])
         #expect(shouted.roaster == "TANAT" && !shouted.isGuess(.roaster))
     }
 
-    /// Both sides of an H&S bag, in either order, fill each other in.
-    @Test func mergesTheFrontAndBack() throws {
-        let front = try draft(label("H&S Bernie Uhe, front"))
-        let back = try draft(label("H&S Lychee, Kiwi, Lily, back"))
+    /// Two pictures of a coffee, in either order, fill each other in.
+    @Test func mergesTwoPictures() throws {
+        let front = try draft(label("H&S Bernie Uhe, website"))
+        let back = try draft(label("H&S Lychee, Kiwi, Lily, website details"))
         for bag in [front.merging(back), back.merging(front)] {
             #expect([bag.coffee, bag.country, bag.variety] == ["Bernie Uhe", "Ecuador", "Green Tip Gesha"])
             #expect([bag.process, bag.notes] == ["Double Ferment Washed", "Lychee, Kiwi, Lily"])

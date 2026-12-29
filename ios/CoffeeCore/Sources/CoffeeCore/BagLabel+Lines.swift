@@ -31,9 +31,10 @@ extension BagLabel {
         Set(folded.split { !$0.isLetter }.map(String.init))
     }
 
-    /// Lowercased, without accents, so "Jijón" on the label matches "Jijon".
+    /// Lowercased, without accents, so "Jijón" on the label matches "Jijon",
+    /// and with one kind of apostrophe, for "Bean’s".
     static func fold(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).replacingOccurrences(of: "’", with: "'")
     }
 
     /// Whether folded `text` holds folded `phrase` as whole words, so "onyx"

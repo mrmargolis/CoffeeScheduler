@@ -12,12 +12,14 @@ extension BagLabel {
         let layout = layout(of: lines, roaster: roaster)
         let monthFirst = monthFirst && !writesDayFirst(lines)
         var draft = labelled(layout.texts, today: today, monthFirst: monthFirst).merging(sideDetails(in: lines))
-        if !draft.has(.notes) {
-            draft.notes = stackedNotes(in: lines, besides: roaster.lines.union(layout.values)).map { tidy(lines[$0].text) }.joined(separator: ", ")
-        }
+        let stacked = draft.has(.notes) ? [] : stackedNotes(in: lines, besides: roaster.lines.union(layout.values))
+        if !stacked.isEmpty { draft.notes = stacked.map { tidy(lines[$0].text) }.joined(separator: ", ") }
         // The coffee's own name last: Finca Costa Rica is in Colombia
         let title = titleLines(in: lines, roaster: roaster)
-        let texts = (lines.indices.filter { !title.contains($0) } + title).map { lines[$0].text }
+        if !draft.has(.variety) { draft.variety = variety(underPlaceIn: lines) }
+        if !draft.has(.producer) { draft.producer = producer(in: lines, title: title) }
+        // and the notes not at all: "Wildflower Honey" isn't a process
+        let texts = (lines.indices.filter { !title.contains($0) && !stacked.contains($0) } + title).map { lines[$0].text }
         return draft.merging(recognised(texts, today: today, monthFirst: monthFirst))
     }
 

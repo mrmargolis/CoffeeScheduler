@@ -119,9 +119,10 @@ public enum BagLabel {
         let wrapped = candidates.filter { index in
             let line = lines[index]
             // "JOSÉ GIRALDO" over "RIO DULCE": an accent makes a line of capitals much taller
-            let areCapitals = [name, line].allSatisfy { $0.text == $0.text.uppercased() }
+            let areCapitals = [name, line].allSatisfy(\.isCapitals)
+            if name.isCapitals && !line.isCapitals { return false }
             return index != first && line.top <= name.y + name.height * 0.5 && line.top >= name.y - name.height * 0.8
-                && line.height >= name.height * (areCapitals ? 0.6 : 0.85) && line.overlapsHorizontally(name)
+                && line.height >= name.height * (areCapitals ? 0.6 : 0.75) && line.overlapsHorizontally(name)
         }
         .max { lines[$0].top < lines[$1].top }
         return [first] + (wrapped.map { [$0] } ?? [])
