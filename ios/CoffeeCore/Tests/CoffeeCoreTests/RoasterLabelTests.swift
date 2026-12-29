@@ -1,0 +1,86 @@
+import Testing
+
+@testable import CoffeeCore
+
+/// Reads each roaster's label as Add a bag does without the phone's
+/// language model, and checks every field.
+@Suite struct RoasterLabelTests {
+    private func draft(_ label: RoasterLabel, knownRoasters: [String] = []) -> BagDraft {
+        var draft = BagLabel.details(in: label.lines, today: "2026-12-29", monthFirst: true)
+        draft.take(BagLabel.read(label.lines, knownRoasters: knownRoasters).tidied, knownRoasters: knownRoasters)
+        return draft
+    }
+
+    @Test(arguments: RoasterLabel.all) func readsEveryField(label: RoasterLabel) {
+        let draft = draft(label)
+        for field in BagField.allCases {
+            #expect(draft.value(field) ?? "" == label.expected[field] ?? "", "\(field)")
+        }
+    }
+
+    private func label(_ name: String) throws -> RoasterLabel {
+        try #require(RoasterLabel.all.first { $0.name == name })
+    }
+
+    private func checked(_ model: BagLabel.Reading, _ name: String) throws -> BagLabel.Reading {
+        let lines = try label(name).lines
+        return BagLabel.checked(model, guess: BagLabel.read(lines, knownRoasters: []), lines: lines, knownRoasters: []).tidied
+    }
+
+    @Test func rejectsAModelReadingTheLabelContradicts() throws {
+        // A note or a variety off the back of a bag isn't the coffee
+        let back = "H&S Boysenberry, Red Licorice, Chamomile, back"
+        for coffee in ["Boysenberry", "Catimor"] {
+            #expect(try checked(.init(roaster: "Boysenberry", coffee: coffee), back) == .init(roaster: "", coffee: ""), "\(coffee)")
+        }
+        // The coffee isn't its own roaster
+        #expect(
+            try checked(.init(roaster: "Karinga", coffee: "Karinga"), "Tim Wendelboe Karinga")
+                == .init(roaster: "Tim Wendelboe", coffee: "Karinga"))
+        // The whole line, brackets and all
+        #expect(
+            try checked(.init(roaster: "TANAT", coffee: "Colombie - Finca Las Flores [Java Washed]"), "Tanat Finca Las Flores")
+                == .init(roaster: "Tanat", coffee: "Finca Las Flores"))
+    }
+
+    @Test func givesALogoItsNameInTheApp() throws {
+        let known = ["Wendelboe", "TANAT Coffee"]
+        #expect(try draft(label("Tim Wendelboe Tatmara"), knownRoasters: known).roaster == "Wendelboe")
+        #expect(try draft(label("Tanat Finca Las Flores"), knownRoasters: known).roaster == "TANAT Coffee")
+        let shouted = try draft(label("Tanat Finca Las Flores"), knownRoasters: ["TANAT"])
+        #expect(shouted.roaster == "TANAT" && !shouted.isGuess(.roaster))
+    }
+
+    /// Both sides of an H&S bag, in either order, fill each other in.
+    @Test func mergesTheFrontAndBack() throws {
+        let front = try draft(label("H&S Bernie Uhe, front"))
+        let back = try draft(label("H&S Lychee, Kiwi, Lily, back"))
+        for bag in [front.merging(back), back.merging(front)] {
+            #expect([bag.coffee, bag.country, bag.variety] == ["Bernie Uhe", "Ecuador", "Green Tip Gesha"])
+            #expect([bag.process, bag.notes] == ["Double Ferment Washed", "Lychee, Kiwi, Lily"])
+        }
+    }
+
+    /// The phone's text recognition may give a table's row as one line.
+    @Test func readsATableRowReadAsOneLine() {
+        let lines = ["VARIETY Green Tip Gesha", "PROCESS natural", "ROAST ultralight"].enumerated().map {
+            LabelPhotos.line($1, left: 0.1, top: 0.6 + Double($0) * 0.08, width: 0.5, height: 0.04)
+        }
+        let draft = BagLabel.details(in: lines, today: "2026-12-29", monthFirst: true)
+        #expect([draft.variety, draft.process] == ["Green Tip Gesha", "Natural"])
+        #expect(BagLabel.read(lines, knownRoasters: []) == .init(roaster: "", coffee: ""))
+    }
+
+    /// A photo is never square to the bag: lines tilted a couple of
+    /// degrees read the same.
+    @Test(arguments: RoasterLabel.all) func readsAPhotoTakenAtAnAngle(label: RoasterLabel) {
+        for slope in [-0.03, 0.03] {
+            var tilted = label.lines
+            for index in tilted.indices { tilted[index].y += (tilted[index].x + tilted[index].width / 2) * slope }
+            let draft = draft(RoasterLabel(label, lines: tilted.sorted { $0.top > $1.top }))
+            for field in BagField.allCases {
+                #expect(draft.value(field) ?? "" == label.expected[field] ?? "", "\(field) at \(slope)")
+            }
+        }
+    }
+}

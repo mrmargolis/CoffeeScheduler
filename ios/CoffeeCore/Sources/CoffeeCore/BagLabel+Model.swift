@@ -62,10 +62,12 @@ extension BagLabel {
             let words = wordSet(fold(text))
             return !words.isEmpty && words.isSubset(of: printed)
         }
+        var model = model
+        if isHeading(model.coffee) { model.coffee = coffeeName(inHeading: model.coffee) }
         let coffeeLine = Line(model.coffee, x: 0, y: 0, width: 1, height: 0.1)
         let namesRoaster = [model.roaster, guess.roaster].contains { !$0.isEmpty && contains(fold(model.coffee), phrase: distinctiveName($0)) }
         let isName = isPrinted(model.coffee) && nameCandidate(coffeeLine) != nil && !namesRoaster
-        let coffee = isName && !namesNotes(model.coffee, lines: lines) ? model.coffee : guess.coffee
+        let coffee = isName && !namesDetails(model.coffee, lines: lines) ? model.coffee : guess.coffee
 
         // A known roaster, if its name is on the label other than in a date
         let label = lines.map { withoutDatesMonths(fold($0.text)) }
@@ -79,19 +81,24 @@ extension BagLabel {
             roaster = known
         } else {
             // Not just the "Coffee Roasters" under a logo it couldn't place
-            let isName = !wordSet(fold(model.roaster)).isSubset(of: roasterWords)
-            roaster = isPrinted(model.roaster) && isName ? model.roaster : guess.roaster
+            // or the coffee's own name, on a bag whose roaster is only a drawn logo
+            let isName = !wordSet(fold(model.roaster)).isSubset(of: roasterWords) && fold(model.roaster) != fold(guess.coffee)
+            roaster = isPrinted(model.roaster) && isName && !namesDetails(model.roaster, lines: lines) ? model.roaster : guess.roaster
         }
         return Reading(roaster: roaster, coffee: coffee)
     }
 
-    /// Whether `coffee` has a word printed only in the label's tasting notes:
-    /// "Bare - Special Prep, Golden Raspberry" beside "golden raspberry ·
-    /// lemon sugar · lilac".
-    private static func namesNotes(_ coffee: String, lines: [Line]) -> Bool {
-        let isNotes = { (line: Line) in notes(in: line.text) != nil }
-        let notesWords = Set(lines.filter(isNotes).flatMap { wordSet(fold($0.text)) })
-        let otherWords = Set(lines.filter { !isNotes($0) }.flatMap { wordSet(fold($0.text)) })
-        return !wordSet(fold(coffee)).isDisjoint(with: notesWords.subtracting(otherWords))
+    /// Whether `name` has a word printed only in the label's tasting notes
+    /// ("Bare - Special Prep, Golden Raspberry" beside "golden raspberry ·
+    /// lemon sugar · lilac"), or is one of its labelled values ("Catimor").
+    private static func namesDetails(_ name: String, lines: [Line]) -> Bool {
+        let roaster = roaster(in: lines, knownRoasters: [])
+        let values = layout(of: lines, roaster: roaster).values
+        if values.contains(where: { fold(lines[$0].text) == fold(name) }) { return true }
+        let stacked = stackedNotes(in: lines, besides: roaster.lines.union(values))
+        let notesLines = Set(lines.indices.filter { stacked.contains($0) || notes(in: lines[$0].text) != nil })
+        let words = { (indices: Set<Int>) in Set(indices.flatMap { wordSet(fold(lines[$0].text)) }) }
+        let onlyInNotes = words(notesLines).subtracting(words(Set(lines.indices).subtracting(notesLines)))
+        return !wordSet(fold(name)).isDisjoint(with: onlyInNotes)
     }
 }

@@ -14,8 +14,33 @@ extension BagLabel {
     static func roaster(in lines: [Line], knownRoasters: [String]) -> RoasterMatch {
         let generic = Set(lines.indices.filter { isGeneric(lines[$0]) })
         var match = knownRoaster(in: lines, from: knownRoasters) ?? printedRoaster(in: lines, generic: generic)
+        if match.name == nil, let logo = logoOverHeading(in: lines) ?? roasterWithoutAName(in: lines, knownRoasters: knownRoasters) {
+            match = logo
+        }
         match.lines.formUnion(generic)
         return match
+    }
+
+    /// A logo with nothing to say it's a roaster's, "TANAT®", known by a
+    /// smaller line that names the coffee and its details.
+    private static func logoOverHeading(in lines: [Line]) -> RoasterMatch? {
+        guard let heading = lines.filter({ isHeading($0.text) }).max(by: { $0.height < $1.height }),
+            let logo = lines.indices.filter({ nameCandidate(lines[$0]) != nil }).max(by: { lines[$0].height < lines[$1].height }),
+            lines[logo].height > heading.height * 1.5
+        else { return nil }
+        return RoasterMatch(name: lines[logo].text.trimmingCharacters(in: .alphanumerics.inverted), lines: [logo])
+    }
+
+    /// A roaster whose bags don't say that's what it is: Tanat, whose logo
+    /// is just its name, and Tim Wendelboe, whose logo is a drawing, by the
+    /// line on each of its bags, "Coffee roasted in Oslo, Norway".
+    private static func roasterWithoutAName(in lines: [Line], knownRoasters: [String]) -> RoasterMatch? {
+        for (index, line) in lines.enumerated() {
+            let words = wordSet(fold(line.text))
+            let name = words == ["tanat"] ? "Tanat" : words.isSuperset(of: ["coffee", "roasted", "oslo"]) ? "Tim Wendelboe" : nil
+            if let name { return RoasterMatch(name: knownRoaster(named: name, from: knownRoasters) ?? name, lines: [index]) }
+        }
+        return nil
     }
 
     /// The part of a roaster's name that tells it apart: without "Coffee",

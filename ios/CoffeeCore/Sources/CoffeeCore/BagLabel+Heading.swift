@@ -11,9 +11,11 @@ extension BagLabel {
     static func coffeeName(inHeading heading: String) -> String {
         guard let firstLine = heading.split(whereSeparator: \.isNewline).first else { return "" }
         let text = String(firstLine).replacingOccurrences(of: #"\s*\([^)]*\)"#, with: " ", options: .regularExpression)
-        let parts = headingParts(text)
+        let parts = headingParts(text.replacingOccurrences(of: #"\[[^\]]*\]"#, with: " | ", options: .regularExpression))
+        // "[Java Washed]" is only details; "[Flor Di Jamaica]" tells one of a producer's coffees from another
+        let asides = allGroups(#"\[([^\]]*)\]"#, in: text).compactMap { $0[1] }.filter { !startsWithDetail($0) }
         let named = parts.map(withoutLeadingCountry).filter { !startsWithDetail($0) }.map(upToDetails)
-        let name = named.isEmpty ? parts.first ?? "" : named.joined(separator: " ")
+        let name = named.isEmpty ? parts.first ?? "" : (named + asides).joined(separator: " ")
         return tidy(name, name: true)
     }
 
@@ -84,7 +86,7 @@ extension BagLabel {
 
     /// Words a heading adds that aren't the name.
     private static var headingWords: Set<String> {
-        ["process", "processed", "light", "medium", "dark", "roast", "espresso", "filter", "omni", "extralight", "ultralight"]
+        ["process", "processed", "light", "medium", "dark", "roast", "espresso", "filter", "omni", "extralight", "ultralight", "usa"]
     }
 
     private static func phraseLength(at start: Int, in tokens: [String], from list: [Name]) -> Int? {
