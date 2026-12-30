@@ -71,4 +71,10 @@ import Testing
         #expect(BagLabel.weight(in: "1900 MASL") == nil)
         #expect(BagLabel.weight(in: "Brew 15g to 250g water") == 250)  // The first in range: 15 g is too little for a bag
     }
+
+    @Test func aScoreIsntADate() {
+        for score in ["FONK = 1.5/5", "2.5/5", "FONK = 1/5"] {
+            #expect(BagLabel.date(in: score, today: "2026-12-29", standalone: true, monthFirst: true) == nil, "\(score)")
+        }
+    }
 }

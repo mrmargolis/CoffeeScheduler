@@ -65,12 +65,14 @@ final class CoffeeE2ETests: XCTestCase {
     }
 
     /// Wait for an element's accessibility value; "" also matches no value.
-    private func expectValue(_ element: XCUIElement, _ expected: String, file: StaticString = #filePath, line: UInt = #line) {
+    private func expectValue(
+        _ element: XCUIElement, _ expected: String, timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line
+    ) {
         let predicate =
             expected.isEmpty
             ? NSPredicate(format: "value == nil OR value == ''")
             : NSPredicate(format: "value == %@", expected)
-        let result = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: element)], timeout: 5)
+        let result = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: element)], timeout: timeout)
         XCTAssertEqual(result, .completed, "value is '\(value(of: element))', expected '\(expected)'", file: file, line: line)
     }
 
@@ -92,7 +94,17 @@ final class CoffeeE2ETests: XCTestCase {
     private func replaceText(in field: XCUIElement, with text: String, file: StaticString = #filePath, line: UInt = #line) {
         focus(field, file: file, line: line) { $0.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
         let current = (field.value as? String) ?? ""
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text)
+        type(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text, into: field, toShow: text, file: file, line: line)
+    }
+
+    /// Type into the focused field and wait for it to show `shown`. A slow
+    /// simulator can still be taking in the keys when `typeText` returns, and
+    /// a tap on Save then saves half of them: "21" became "2".
+    private func type(
+        _ keys: String, into field: XCUIElement, toShow shown: String, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        field.typeText(keys)
+        expectValue(field, shown, timeout: 15, file: file, line: line)
     }
 
     /// Tap a text field until it has the keyboard. A tap can land while its
@@ -257,7 +269,7 @@ final class CoffeeE2ETests: XCTestCase {
         let restDays = app.textFields.firstMatch
         waitFor(restDays)
         focus(restDays)
-        restDays.typeText("21")
+        type("21", into: restDays, toShow: "21")
         app.buttons["Save"].tap()
 
         waitFor(element(containing: "21 d"))
@@ -320,9 +332,11 @@ final class CoffeeE2ETests: XCTestCase {
         waitFor(app.buttons["Add a roaster"])
         try audit("settings")
     }
+}
 
-    // MARK: Settings
+// MARK: Settings
 
+extension CoffeeE2ETests {
     func testAddARoasterDefault() {
         openTab("Settings")
         let add = app.buttons["Add a roaster"]
@@ -348,7 +362,7 @@ final class CoffeeE2ETests: XCTestCase {
         let reason = app.textFields.firstMatch
         waitFor(reason)
         focus(reason)
-        reason.typeText("Lisbon")
+        type("Lisbon", into: reason, toShow: "Lisbon")
         app.buttons["Save"].tap()
         waitFor(element(containing: "Lisbon"))
 
@@ -379,5 +393,19 @@ extension CoffeeE2ETests {
 
         app.navigationBars["Dial-in"].buttons["Clear"].tap()
         expectValue(finish, "Not rated")
+    }
+}
+
+// MARK: Asking AI
+
+extension CoffeeE2ETests {
+    /// Copy the list for the AI. Pasting the reply isn't covered: the test
+    /// would have to write to the simulator's clipboard from another process.
+    func testCopyTheListForAI() {
+        openTab("Beans")
+        tap(app.buttons["Ask AI"], until: app.navigationBars["Ask AI"])
+        waitFor(app.buttons["Share the list"])
+        XCTAssertFalse(app.buttons["Use order"].isEnabled)
+        tap(app.buttons["Copy the list"], until: app.buttons["Copied"])
     }
 }

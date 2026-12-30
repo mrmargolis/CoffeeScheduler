@@ -209,6 +209,39 @@ that day. The picture is drawn when the share sheet asks for it
 (`ScheduleSnapshot`), from the same views the screens use, and CI saves
 examples with the screenshots.
 
+## Asking AI for an order
+
+**Ask AI**, above the queue on the Beans screen, gets advice on what
+order to drink the bags in, and which to split or freeze, from a chat with
+an AI assistant:
+
+1. **Share the list** to an AI app such as Claude or ChatGPT, or copy it into
+   a chat. The message holds each bag's origin, tasting notes, roast and ready
+   dates and grams left, how much coffee you drink, the days you're skipping,
+   and how the schedule uses the order. Rest comes from the app's own settings
+   (the bag's, its roaster's or the default, plus days frozen), and the
+   message tells the AI to go by it, so there's nothing about rest to explain
+   in the chat. Talk it over from there as you like.
+2. Copy the AI's reply, or just the code block at the end of it, and paste it
+   back in the same sheet. It shows the new order with any splits and
+   freezes, and each bag's age at its first and last cup in that order.
+   Nothing changes until you tap **Use order**.
+
+With more coffee than you'll get to while it's good, the message has the AI
+consider splitting bags, so that more of them are started near their ready
+dates, and freezing only what would go stale first. A split is a break: the
+rest of the bag waits at its own place in the queue. A freeze is either the
+last part of a bag, once you're down to it, or a whole bag from today until a
+thaw date, which the app logs as frozen when you use the order. A bag that's
+already split, frozen or set to freeze is left as it is.
+
+Each bag goes by a short code, the start of its BeanConqueror ID, so bags
+with the same name can't be mixed up and an order can be pasted days later.
+Bags the reply leaves out go after the rest, and ones no longer in the queue
+are ignored. A frozen bag takes part if it has a planned thaw date. The app
+talks to no server and needs no API key: `QueueAdvice` in CoffeeCore writes
+the message and reads the reply.
+
 ## Widget
 
 **Coffee month** is a home screen widget (medium or large) that draws the
@@ -264,9 +297,9 @@ The Siri action and the widget's arrows are App Intents. Two things that
 Xcode does without being asked have to be done by hand with xtool:
 
 - **Metadata.** iOS finds an intent through a `Metadata.appintents` bundle
-  that Xcode generates at build time. The CI job "Intents metadata" builds
-  the app and the widget with Xcode (`Support/IntentsMetadata/project.yml`)
-  and uploads both bundles; copies are committed in
+  that Xcode generates at build time. The CI job "App build and
+  intents metadata" builds the app and the widget with Xcode
+  (`Support/IntentsMetadata/project.yml`) and uploads both bundles; copies are committed in
   `Support/IntentsMetadata/<target>/Metadata.appintents`, and `xtool.yml`
   ships them as resources. After adding or changing an intent or a Siri
   phrase, replace the copies with the `intents-metadata` artifact from the CI

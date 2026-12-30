@@ -106,11 +106,14 @@ final class ScreenshotTests: XCTestCase {
             ("15-add-bag-photos", AnyView(AddBagView(intake: AddBagSamples.photos(), showsOrigin: false)), model),
             ("16-add-bag-page", AnyView(AddBagView(intake: AddBagSamples.photosAndPage())), model),
             ("18-add-bag-pick-text", AnyView(AddBagSamples.picker()), model),
+            ("25-add-bag-next-photo", AnyView(AddBagSamples.nextPhoto()), model),
+            ("26-add-bag-photos-differ", AnyView(AddBagView(intake: AddBagSamples.photosThatDiffer(), showsOrigin: false)), model),
             ("19-beans-break", AnyView(BeansView()), withBreak),
             ("20-detail-break", AnyView(NavigationStack { BeanDetailView(beanID: "huila") }), withBreak),
             ("21-dial-in", AnyView(DialInView(cup: Self.slowCup)), model),
             ("22-dial-in-empty", AnyView(DialInView()), model),
             ("23-dial-in-exploratory", AnyView(DialInView(cup: Self.flatFruitCup)), model),
+            ("24-ask-ai", AnyView(NavigationStack { AskAISheet(reply: Self.aiReply) }), model),
         ]
 
         for (name, view, model) in screens {
@@ -125,6 +128,16 @@ final class ScreenshotTests: XCTestCase {
             add(attachment)
         }
     }
+
+    /// An order from the AI that splits a bag, leaves one out and names one that's finished.
+    private static let aiReply = """
+        COFFEE ORDER
+        guji | Guji Hambela
+        gesha | Janson Gesha
+        huila | La Esperanza | keep 100 g
+        huila-rest | La Esperanza
+        brazil | Daterra Sweet Collection
+        """
 
     /// Not sweet after trying grind both ways, at high agitation: an exploratory suggestion.
     private static let flatFruitCup = CupTasting(ratings: [.sweetness: -2], agitation: .high, tried: [.grind])

@@ -39,6 +39,23 @@ enum AddBagSamples {
         return intake
     }
 
+    /// The back guesses at a process the front read differently.
+    static func photosThatDiffer() -> BagIntake {
+        let intake = BagIntake()
+        intake.fill(
+            draft([(.coffee, "Hambela Natural", .guessed), (.process, "Natural", .guessed), (.country, "Ethiopia", .guessed)]),
+            from: photo(["HAMBELA", "NATURAL", "ETHIOPIA"]))
+        intake.fill(
+            draft([(.process, "Honey", .guessed), (.weight, "250", .stated)]),
+            from: photo(["Honey", "250 g"]))
+        return intake
+    }
+
+    /// Between the front and the back.
+    static func nextPhoto() -> some View {
+        NextPhotoPrompt(photo: label(lines(["COFFEE COLLECTIVE", "HAMBELA"])), count: 1, onAnother: {}, onDone: {})
+    }
+
     /// The front photo's text, ready to pick from.
     static func picker() -> some View {
         let intake = photos()

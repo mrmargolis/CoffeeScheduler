@@ -21,6 +21,11 @@ struct BagSourcesSection: View {
                         replacement: replacement, now: intake.draft.value(replacement.field) ?? "", source: intake.lastSourceName
                     ) { intake.keep(replacement) }
                 }
+                ForEach(intake.lastFill?.differing ?? [], id: \.field) { alternative in
+                    AlternativeRow(
+                        alternative: alternative, now: intake.draft.value(alternative.field) ?? "", source: intake.lastSourceName
+                    ) { intake.use(alternative) }
+                }
                 if needsThePhoto {
                     BagPhotoNudge(onTakePhoto: onTakePhoto)
                 }
@@ -170,6 +175,35 @@ private struct ReplacedRow: View {
         case .weight: "\(value) g"
         default: value
         }
+    }
+}
+
+/// A detail the last photo or page reads differently from an earlier one,
+/// when neither is sure, with a button to use it instead.
+private struct AlternativeRow: View {
+    let alternative: BagFill.Alternative
+    /// What the field holds now.
+    let now: String
+    let source: String
+    let use: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Different on \(source)").font(.caption).foregroundStyle(Theme.text3)
+            HStack {
+                let field = alternative.field
+                let value = ReplacedRow.shown(alternative.value, field)
+                Text("\(field.title): \(value), not \(ReplacedRow.shown(now, field))?")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.text2)
+                Spacer(minLength: 8)
+                Button("Use it", action: use)
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Use \(value) as the \(field.title.lowercased())")
+            }
+        }
+        .padding(.vertical, 4)
     }
 }
 
