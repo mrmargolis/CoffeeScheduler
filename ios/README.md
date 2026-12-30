@@ -297,9 +297,9 @@ The Siri action and the widget's arrows are App Intents. Two things that
 Xcode does without being asked have to be done by hand with xtool:
 
 - **Metadata.** iOS finds an intent through a `Metadata.appintents` bundle
-  that Xcode generates at build time. The CI job "Intents metadata" builds
-  the app and the widget with Xcode (`Support/IntentsMetadata/project.yml`)
-  and uploads both bundles; copies are committed in
+  that Xcode generates at build time. The CI job "App build and
+  intents metadata" builds the app and the widget with Xcode
+  (`Support/IntentsMetadata/project.yml`) and uploads both bundles; copies are committed in
   `Support/IntentsMetadata/<target>/Metadata.appintents`, and `xtool.yml`
   ships them as resources. After adding or changing an intent or a Siri
   phrase, replace the copies with the `intents-metadata` artifact from the CI
