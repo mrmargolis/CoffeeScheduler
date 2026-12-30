@@ -94,6 +94,7 @@ public enum BagLabel {
     /// roaster the app already knows is given by its name in the app.
     public static func read(_ lines: [Line], knownRoasters: [String]) -> Reading {
         let roaster = roaster(in: lines, knownRoasters: knownRoasters)
+        if let name = blockName(in: lines, roaster: roaster) { return Reading(roaster: roaster.name ?? "", coffee: name) }
         let title = titleLines(in: lines, roaster: roaster)
         // "Colombie - Finca Las Flores [Java Washed]" is laid out as a shop's heading is
         if title.count == 1, isHeading(lines[title[0]].text) {

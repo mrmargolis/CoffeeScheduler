@@ -109,6 +109,14 @@ final class BagIntake {
         lastFill?.replaced.removeAll { $0 == replacement }
     }
 
+    /// Takes the last photo's or page's reading of a field over the one
+    /// it holds, kept as if typed.
+    func use(_ alternative: BagFill.Alternative) {
+        draft.restore(alternative.value, in: alternative.field)
+        fieldSources[alternative.field] = sources.last
+        lastFill?.differing.removeAll { $0 == alternative }
+    }
+
     /// Keeps a guess that's right, so the next photo or page can't replace it.
     func confirm(_ field: BagField) {
         draft.confirm(field)

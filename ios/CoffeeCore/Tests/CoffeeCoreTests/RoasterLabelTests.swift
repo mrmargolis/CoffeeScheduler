@@ -37,6 +37,10 @@ import Testing
         #expect(
             try checked(.init(roaster: "AndCoffee", coffee: "Blueberry Cobbler"), "Bean's Beans AndCoffee Bombe, photo")
                 == .init(roaster: "Bean's Beans", coffee: "AndCoffee Bombe"))
+        // What a model might make of a label with no line that's only the name
+        #expect(
+            try checked(.init(roaster: "Lightly Toasted Coffee", coffee: "Omar Arango"), "Base Coat Laguna, photo")
+                == .init(roaster: "Base Coat Coffee", coffee: "Finca San Luis \"Laguna\""))
         // The coffee isn't its own roaster
         #expect(
             try checked(.init(roaster: "Karinga", coffee: "Karinga"), "Tim Wendelboe Karinga")
@@ -54,8 +58,19 @@ import Testing
         for name in ["Beans Beans", "Bean’s Beans Coffee"] {
             #expect(try draft(label("Bean's Beans AndCoffee Bombe, photo"), knownRoasters: [name]).roaster == name)
         }
+        for name in ["Base Coat", "Base Coat Coffee Drops"] {
+            #expect(try draft(label("Base Coat Eliza, photo"), knownRoasters: [name]).roaster == name)
+        }
         let shouted = try draft(label("Tanat Finca Las Flores"), knownRoasters: ["TANAT"])
         #expect(shouted.roaster == "TANAT" && !shouted.isGuess(.roaster))
+    }
+
+    /// The purple logo on Base Coat's pink label is hard to read.
+    @Test func knowsBaseCoatWithoutItsLogo() throws {
+        var label = try label("Base Coat Laguna, photo")
+        label.lines.removeAll { ["BASE", "COAT"].contains($0.text) }
+        #expect(draft(label).roaster == "Base Coat Coffee")
+        #expect(draft(label).coffee == "Finca San Luis \"Laguna\"")
     }
 
     /// Two pictures of a coffee, in either order, fill each other in.

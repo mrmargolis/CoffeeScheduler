@@ -9,15 +9,31 @@ public struct BagFill: Equatable, Sendable {
         public let old: String
     }
 
+    /// A guess that differs from the one the field already holds.
+    public struct Alternative: Equatable, Sendable {
+        public let field: BagField
+        /// As `BagDraft.value` gives it.
+        public let value: String
+    }
+
     public var filled: [BagField] = []
     public var replaced: [Replacement] = []
     public var confirmed: [BagField] = []
+    /// What it reads differently, for you to choose between.
+    public var differing: [Alternative] = []
 
     /// Every field it touched.
     public var fields: [BagField] { filled + replaced.map(\.field) + confirmed }
 
     /// "Filled 2 fields, replaced 1 and confirmed 2 guesses from the page."
     public func summary(from source: String) -> String {
+        let name = source.prefix(1).uppercased() + source.dropFirst()
+        let differs = "\(name) reads \(Self.count(differing.count, "field")) differently: choose at the top."
+        if differing.isEmpty { return changes(from: source) }
+        return fields.isEmpty ? differs : changes(from: source) + " " + differs
+    }
+
+    private func changes(from source: String) -> String {
         var parts: [String] = []
         // The first count names what it counts; the others follow it
         if !filled.isEmpty { parts.append("filled \(Self.count(filled.count, "field"))") }
@@ -49,9 +65,18 @@ extension BagDraft {
                 }
             } else if isGuess(field) && !merged.isGuess(field) {
                 fill.confirmed.append(field)
+            } else if let value = other.value(field), differs(from: other, about: field) {
+                fill.differing.append(.init(field: field, value: value))
             }
         }
         return (merged, fill)
+    }
+
+    /// Whether both guess at a detail and neither only says less. Not the
+    /// coffee or roaster: the back's biggest text is seldom either.
+    private func differs(from other: BagDraft, about field: BagField) -> Bool {
+        isGuess(field) && other.isGuess(field) && field != .coffee && field != .roaster && field != .url
+            && other.value(field) != value(field) && !saysMore(than: other, about: field)
     }
 
     /// How many of `fields` hold a value, and how many of those are guesses.

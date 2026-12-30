@@ -7,7 +7,7 @@ import Testing
 /// what the label says, checked against the page.
 struct RoasterLabel: Sendable, CustomTestStringConvertible {
     let name: String
-    let lines: [BagLabel.Line]
+    var lines: [BagLabel.Line]
     /// What should be read, by field; a field not here should be blank.
     let expected: [BagField: String]
 
@@ -42,7 +42,7 @@ extension RoasterLabel {
         self.expected = label.expected
     }
 
-    static let all = bags + photos + september + hAndS + timWendelboe + tanat
+    static let all = baseCoat + bags + photos + september + hAndS + timWendelboe + tanat
 
     // MARK: September: the logo over a band, the origin, variety and process running up its side
 

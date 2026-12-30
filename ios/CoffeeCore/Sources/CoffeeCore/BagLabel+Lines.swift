@@ -55,7 +55,7 @@ extension BagLabel {
 
     /// Words that put a line among the label's small print.
     private static let labelWords: Set<String> = [
-        "roasted", "date", "net", "wt", "weight", "oz", "masl", "altitude", "elevation", "process", "varietal",
+        "roasted", "toasted", "date", "net", "wt", "weight", "oz", "masl", "altitude", "elevation", "process", "varietal",
         "variety", "notes", "tasting", "harvest", "producer", "producers", "family", "smallholders", "region", "best",
         "whole", "bean", "ground", "grams",
     ]
@@ -63,7 +63,7 @@ extension BagLabel {
     /// Words in a roaster's name that aren't the name itself.
     static let roasterWords: Set<String> = [
         "coffee", "coffees", "roasters", "roaster", "roastery", "roasting", "roastworks", "co", "company", "lab", "labs",
-        "works", "the",
+        "works", "the", "drops",
     ]
 
     /// Origins, varieties, processes and roast levels: a part of a line made

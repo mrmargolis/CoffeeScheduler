@@ -51,8 +51,9 @@ public struct BagDraft: Equatable, Sendable {
 
     /// This draft with `other`'s values where they're better: in a field
     /// that's empty, or stated where this one is only guessed or stated
-    /// differently. A guess never replaces a value, a blank never clears
-    /// one, and nothing replaces what was typed. A guess that `other` states
+    /// differently. A guess replaces only a guess about the origin that it
+    /// says more than ("Washed", then "Traditionally Washed"), a blank never
+    /// clears a value, and nothing replaces what was typed. A guess that `other` states
     /// as the same value is stated from then on.
     public func merging(_ other: BagDraft) -> BagDraft {
         var draft = self
@@ -64,11 +65,22 @@ public struct BagDraft: Equatable, Sendable {
                 continue
             }
             let better = new == .stated && old != .typed && other.value(field) != value(field)
-            guard !has(field) || better else { continue }
+            guard !has(field) || better || (old == .guessed && other.saysMore(than: self, about: field)) else { continue }
             draft.copy(field, from: other)
             draft.certainty[field] = new
         }
         return draft
+    }
+
+    /// Whether this draft's notes or origin has every word of the other's,
+    /// and more.
+    func saysMore(than other: BagDraft, about field: BagField) -> Bool {
+        let (mine, others) = (words(of: field), other.words(of: field))
+        return BagField.origin.contains(field) && field != .url && mine.isStrictSuperset(of: others)
+    }
+
+    private func words(of field: BagField) -> Set<String> {
+        Set(BagLabel.fold(value(field) ?? "").split { !$0.isLetter && !$0.isNumber }.map(String.init))
     }
 
     /// How many fields `other`, merged into this draft, filled and how many

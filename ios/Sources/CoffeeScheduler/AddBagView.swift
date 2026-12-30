@@ -11,8 +11,10 @@ struct AddBagView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var intake: BagIntake
     @State private var showingCamera = false
-    /// Photos taken since the camera opened: it stays open for the next.
+    /// Photos taken since the camera opened, and the last of them while
+    /// asking whether to take another.
     @State private var shots = 0
+    @State private var lastShot: UIImage?
     /// Photos waiting to be read, and the one being read.
     @State private var queue = LabelQueue()
     @State private var choosingPhoto = false
@@ -76,6 +78,7 @@ struct AddBagView: View {
         BagDockActions(
             takePhoto: {
                 shots = 0
+                lastShot = nil
                 showingCamera = true
             },
             choosePhoto: { choosingPhoto = true },
@@ -116,49 +119,43 @@ struct AddBagView: View {
     }
 
     /// The camera, over the form so it keeps its place, with a button for a
-    /// photo already taken. It stays open after a photo, for the back of the
-    /// bag, until Done or Cancel; each photo is read while the next is taken.
+    /// photo already taken. After each photo it asks for the back of the
+    /// bag, or Done, on a screen of its own: a Done over the camera would sit
+    /// over its "Use Photo" too, and leave the photo behind when tapped there.
     private var camera: some View {
+        Group {
+            if let lastShot {
+                NextPhotoPrompt(photo: lastShot, count: shots) {
+                    self.lastShot = nil
+                } onDone: {
+                    showingCamera = false
+                }
+            } else {
+                viewfinder
+            }
+        }
+        .sheet(isPresented: $choosingOverCamera) { picker }
+    }
+
+    private var viewfinder: some View {
         LabelCamera { image in
             guard let image else {
                 showingCamera = false
                 return
             }
             shots += 1
+            lastShot = image
             startReading(image)
         }
-        // A fresh camera for the next photo, rather than the last one's review
-        .id(shots)
         .ignoresSafeArea()
-        .overlay(alignment: .top) { cameraBar }
-        .sheet(isPresented: $choosingOverCamera) { picker }
-    }
-
-    private var cameraBar: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 10) {
-                Button("Choose from Photos", systemImage: "photo.on.rectangle") { choosingOverCamera = true }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(.ultraThinMaterial, in: Capsule())
-                if shots > 0 {
-                    Button("Done") { showingCamera = false }
-                        .foregroundStyle(Theme.ground)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 8)
-                        .background(Theme.accent, in: Capsule())
-                }
-            }
-            .font(.subheadline.weight(.semibold))
-            if shots > 0 {
-                Text(shots == 1 ? "Got it. Now the back, or Done." : "\(shots) photos. Another, or Done.")
-                    .font(.footnote.weight(.semibold))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(.ultraThinMaterial, in: Capsule())
-            }
+        .overlay(alignment: .top) {
+            Button("Choose from Photos", systemImage: "photo.on.rectangle") { choosingOverCamera = true }
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(.ultraThinMaterial, in: Capsule())
+                .padding(.top, 56)
         }
-        .padding(.top, 56)
     }
 
     private var picker: some View {

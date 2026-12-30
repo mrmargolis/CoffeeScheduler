@@ -67,7 +67,9 @@ extension BagLabel {
         let coffeeLine = Line(model.coffee, x: 0, y: 0, width: 1, height: 0.1)
         let namesRoaster = [model.roaster, guess.roaster].contains { !$0.isEmpty && contains(fold(model.coffee), phrase: distinctiveName($0)) }
         let isName = isPrinted(model.coffee) && nameCandidate(coffeeLine) != nil && !namesRoaster
-        let coffee = isName && !namesDetails(model.coffee, lines: lines) ? model.coffee : guess.coffee
+        // A block that runs the name into its process is read by its layout
+        let isBlock = blockName(in: lines, roaster: roaster(in: lines, knownRoasters: knownRoasters)) != nil
+        let coffee = isName && !isBlock && !namesDetails(model.coffee, lines: lines) ? model.coffee : guess.coffee
 
         // A known roaster, if its name is on the label other than in a date
         let label = lines.map { withoutDatesMonths(fold($0.text)) }

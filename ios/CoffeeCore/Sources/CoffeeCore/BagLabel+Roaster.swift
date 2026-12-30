@@ -34,14 +34,27 @@ extension BagLabel {
     }
 
     /// A roaster whose logo is only its name, with nothing to say it's a
-    /// roaster's.
+    /// roaster's, maybe on two lines ("BASE" over "COAT"); or Base Coat by
+    /// the line at the foot of its labels, when its logo is hard to read.
     static func wordmark(in lines: [Line], knownRoasters: [String]) -> RoasterMatch? {
-        for name in ["Tanat", "Bean's Beans"] {
-            guard let line = lines.firstIndex(where: { letters($0.text) == letters(name) }) else { continue }
-            let known = knownRoasters.first { letters(searchName($0)) == letters(name) }
-            return RoasterMatch(name: known ?? name, lines: [line])
+        for (mark, name) in [("Tanat", "Tanat"), ("Bean's Beans", "Bean's Beans"), ("Base Coat", "Base Coat Coffee")] {
+            guard let logo = logo(spelling: letters(mark), in: lines) else { continue }
+            let known = knownRoasters.first { letters(searchName($0)) == letters(mark) }
+            return RoasterMatch(name: known ?? name, lines: logo)
         }
         return nil
+    }
+
+    private static func logo(spelling mark: String, in lines: [Line]) -> Set<Int>? {
+        for index in lines.indices {
+            let text = letters(lines[index].text)
+            if text == mark { return [index] }
+            if !text.isEmpty, mark.hasPrefix(text), let next = lineBelow(index, in: lines, within: 1), text + letters(lines[next].text) == mark {
+                return [index, next]
+            }
+        }
+        let foot = lines.firstIndex { letters($0.text) == "lightlytoastedcoffee" }
+        return mark == "basecoat" ? foot.map { [$0] } : nil
     }
 
     private static func letters(_ text: String) -> String {
