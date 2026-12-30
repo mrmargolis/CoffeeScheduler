@@ -55,7 +55,9 @@ extension BagLabel {
 
     static var varieties: [Name] {
         [
-            ("Gesha", ["geisha"]), ("Marageisha", ["maragesha"]), ("Pink Bourbon", ["bourbon rose"]), ("Red Bourbon", []), ("Yellow Bourbon", []),
+            ("Gesha", ["geisha"]), ("Green Tip Gesha", ["green tip geisha"]), ("Sudan Rume", ["rume sudan"]),
+            ("Ombligon", []), ("Pache", []), ("Marageisha", ["maragesha"]), ("Pink Bourbon", ["bourbon rose"]), ("Red Bourbon", []),
+            ("Yellow Bourbon", []),
             ("Bourbon Aji", ["aji"]),
             ("Bourbon", []), ("Typica", []), ("Typica Mejorado", []), ("Blue Mountain", []),
             ("Caturra", []), ("Red Caturra", []), ("Yellow Caturra", []), ("Catuai", []), ("Red Catuai", []), ("Yellow Catuai", []), ("Pacas", []),
@@ -82,7 +84,7 @@ extension BagLabel {
         [
             "semi", "fully", "double", "triple", "thermal", "black", "red", "yellow", "white", "golden", "wet",
             "dry", "sun", "dried", "extended", "aerobic", "lactic", "yeast", "infused", "cold", "slow",
-            "experimental",
+            "experimental", "traditional", "traditionally",
         ]
     }
 }

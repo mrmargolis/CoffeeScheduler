@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import CoffeeCore
@@ -37,6 +38,10 @@ import Testing
         #expect(
             try checked(.init(roaster: "AndCoffee", coffee: "Blueberry Cobbler"), "Bean's Beans AndCoffee Bombe, photo")
                 == .init(roaster: "Bean's Beans", coffee: "AndCoffee Bombe"))
+        // What a model might make of a label with no line that's only the name
+        #expect(
+            try checked(.init(roaster: "Lightly Toasted Coffee", coffee: "Omar Arango"), "Base Coat Laguna, photo")
+                == .init(roaster: "Base Coat Coffee", coffee: "Finca San Luis \"Laguna\""))
         // The coffee isn't its own roaster
         #expect(
             try checked(.init(roaster: "Karinga", coffee: "Karinga"), "Tim Wendelboe Karinga")
@@ -54,8 +59,60 @@ import Testing
         for name in ["Beans Beans", "Bean’s Beans Coffee"] {
             #expect(try draft(label("Bean's Beans AndCoffee Bombe, photo"), knownRoasters: [name]).roaster == name)
         }
+        for name in ["Base Coat", "Base Coat Coffee Drops"] {
+            #expect(try draft(label("Base Coat Eliza, photo"), knownRoasters: [name]).roaster == name)
+        }
         let shouted = try draft(label("Tanat Finca Las Flores"), knownRoasters: ["TANAT"])
         #expect(shouted.roaster == "TANAT" && !shouted.isGuess(.roaster))
+    }
+
+    /// The back gives the roast date and weight, and changes nothing else.
+    @Test func mergesBaseCoatsFrontAndBack() throws {
+        for name in ["Base Coat Laguna, photo", "Base Coat Eliza, photo"] {
+            let label = try label(name)
+            let (front, back) = (draft(label), try draft(self.label("Base Coat back, photo")))
+            let expected = label.expected.merging([.weight: "100", .roastDate: "2026-12-18"]) { $1 }
+            for (bag, fill) in [front.filling(with: back), back.filling(with: front)] {
+                for field in BagField.allCases {
+                    #expect(bag.value(field) ?? "" == expected[field] ?? "", "\(name) \(field)")
+                }
+                #expect(fill.replaced.isEmpty && fill.differing.isEmpty)
+            }
+        }
+    }
+
+    /// The back's print is faint over the beans: punctuation goes missing.
+    @Test func readsTheBackWithoutItsPunctuation() throws {
+        var label = try label("Base Coat back, photo")
+        for index in label.lines.indices {
+            label.lines[index].text = label.lines[index].text.replacingOccurrences(of: "[:.,;]", with: "", options: .regularExpression)
+        }
+        let draft = draft(label)
+        #expect([draft.roaster, draft.coffee, draft.roastDate] == ["Base Coat Coffee", "", "2026-12-18"])
+        #expect(draft.weightGrams == 100)
+    }
+
+    @Test func keepsACompanyEndingTheAppHas() {
+        let lines = [LabelPhotos.line("Thankfully Coffee LLC", left: 0.1, top: 0.2, width: 0.6, height: 0.05)]
+        #expect(BagLabel.read(lines, knownRoasters: []).roaster == "Thankfully Coffee")
+        #expect(BagLabel.read(lines, knownRoasters: ["Thankfully Coffee LLC"]).roaster == "Thankfully Coffee LLC")
+    }
+
+    /// What a model might make of a side that doesn't name the coffee.
+    @Test func takesNoCoffeeFromTheAddress() throws {
+        for coffee in ["Portland", "1105 SE Main St.", "Base Coat Coffee LLC", "roasted coffee"] {
+            #expect(
+                try checked(.init(roaster: "Base Coat Coffee LLC", coffee: coffee), "Base Coat back, photo")
+                    == .init(roaster: "Base Coat Coffee", coffee: ""), "\(coffee)")
+        }
+    }
+
+    /// The purple logo on Base Coat's pink label is hard to read.
+    @Test func knowsBaseCoatWithoutItsLogo() throws {
+        var label = try label("Base Coat Laguna, photo")
+        label.lines.removeAll { ["BASE", "COAT"].contains($0.text) }
+        #expect(draft(label).roaster == "Base Coat Coffee")
+        #expect(draft(label).coffee == "Finca San Luis \"Laguna\"")
     }
 
     /// Two pictures of a coffee, in either order, fill each other in.

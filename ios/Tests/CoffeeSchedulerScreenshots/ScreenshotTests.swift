@@ -106,6 +106,8 @@ final class ScreenshotTests: XCTestCase {
             ("15-add-bag-photos", AnyView(AddBagView(intake: AddBagSamples.photos(), showsOrigin: false)), model),
             ("16-add-bag-page", AnyView(AddBagView(intake: AddBagSamples.photosAndPage())), model),
             ("18-add-bag-pick-text", AnyView(AddBagSamples.picker()), model),
+            ("25-add-bag-next-photo", AnyView(AddBagSamples.nextPhoto()), model),
+            ("26-add-bag-photos-differ", AnyView(AddBagView(intake: AddBagSamples.photosThatDiffer(), showsOrigin: false)), model),
             ("19-beans-break", AnyView(BeansView()), withBreak),
             ("20-detail-break", AnyView(NavigationStack { BeanDetailView(beanID: "huila") }), withBreak),
             ("21-dial-in", AnyView(DialInView(cup: Self.slowCup)), model),

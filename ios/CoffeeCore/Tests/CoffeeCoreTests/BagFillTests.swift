@@ -28,6 +28,30 @@ import Testing
         #expect(fill.fields.isEmpty)
     }
 
+    /// The back of a bag, read after the front, when both only guess.
+    @Test func aSecondPhotoAddsToGuessesAndSaysWhereItDiffers() {
+        let front = draft(.guessed, [.coffee: "Laguna", .process: "Washed", .variety: "Gesha", .notes: "Plum, Rose, Tea", .region: "Huila"])
+        let back = draft(
+            .guessed, [.coffee: "Brewing Guide", .process: "Traditionally Washed", .variety: "Sudan Rume", .notes: "plum", .producer: "Omar"])
+        let (merged, fill) = front.filling(with: back)
+        #expect([merged.coffee, merged.process, merged.variety] == ["Laguna", "Traditionally Washed", "Gesha"])
+        #expect([merged.notes, merged.region, merged.producer] == ["Plum, Rose, Tea", "Huila", "Omar"])
+        #expect(fill.replaced == [.init(field: .process, old: "Washed")])
+        #expect(fill.differing == [.init(field: .variety, value: "Sudan Rume")])
+        #expect(
+            fill.summary(from: "photo 2")
+                == "Filled 1 field and replaced 1 from photo 2. Photo 2 reads 1 field differently: choose at the top.")
+        let only = BagFill(differing: fill.differing)
+        #expect(only.summary(from: "photo 2") == "Photo 2 reads 1 field differently: choose at the top.")
+    }
+
+    @Test func aSecondGuessNeverReplacesWhatsStatedOrTyped() {
+        for certainty in [Certainty.stated, .typed] {
+            let (merged, fill) = draft(certainty, [.process: "Washed"]).filling(with: draft(.guessed, [.process: "Double Washed"]))
+            #expect(merged.process == "Washed" && fill == BagFill())
+        }
+    }
+
     @Test func recordsWhatItFilledAndWhatItReplaced() {
         let page = draft(.stated, [.coffee: "Hambela Natural", .region: "Guji"])
         let photo = draft(.stated, [.region: "Guji Zone", .weight: "250", .roastDate: "2026-10-14"])

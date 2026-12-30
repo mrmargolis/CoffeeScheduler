@@ -18,6 +18,7 @@ extension BagLabel {
         if let wrapped { draft.notes = wrapped.notes }
         // The coffee's own name last: Finca Costa Rica is in Colombia
         let title = titleLines(in: lines, roaster: roaster)
+        draft = draft.merging(blockDetails(in: lines, roaster: roaster))
         if !draft.has(.variety) { draft.variety = variety(underPlaceIn: lines) }
         if !draft.has(.producer) { draft.producer = producer(in: lines, title: title) }
         // and the notes not at all: "Wildflower Honey" isn't a process

@@ -12,8 +12,8 @@ extension BagLabel {
         if ["www.", ".com", "@", ":"].contains(where: folded.contains) { return nil }
         let words = wordSet(folded)
         if (!words.isDisjoint(with: labelWords) && !isHeading(line.text)) || words.isSubset(of: roasterWords) { return nil }
-        // "Palestina, Colombia"
-        if place(in: line.text) != nil { return nil }
+        // "Palestina, Colombia", or where it was roasted
+        if place(in: line.text) != nil || isAddress(line.text) { return nil }
 
         // Tasting notes, and origin, variety and process, come as lists
         let segments = line.text.split { listSeparators.contains($0) }.map { $0.trimmingCharacters(in: .whitespaces) }
@@ -24,6 +24,14 @@ extension BagLabel {
         var part = line
         part.text = first
         return part
+    }
+
+    /// Whether the line is part of a US address: "1105 SE Main St.," or
+    /// "Portland, OR, 97214, USA".
+    static func isAddress(_ text: String) -> Bool {
+        let street = #"(?i)^\d+ .*\b(?:st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|ln|lane|way|hwy|pkwy)\b"#
+        let zipCode = #"\b[A-Z]{2},? \d{5}\b"#
+        return [street, zipCode].contains { text.range(of: $0, options: .regularExpression) != nil }
     }
 
     /// The words of folded text, without punctuation or digits.
@@ -55,7 +63,7 @@ extension BagLabel {
 
     /// Words that put a line among the label's small print.
     private static let labelWords: Set<String> = [
-        "roasted", "date", "net", "wt", "weight", "oz", "masl", "altitude", "elevation", "process", "varietal",
+        "roasted", "toasted", "date", "net", "wt", "weight", "oz", "masl", "altitude", "elevation", "process", "varietal",
         "variety", "notes", "tasting", "harvest", "producer", "producers", "family", "smallholders", "region", "best",
         "whole", "bean", "ground", "grams",
     ]
@@ -63,7 +71,7 @@ extension BagLabel {
     /// Words in a roaster's name that aren't the name itself.
     static let roasterWords: Set<String> = [
         "coffee", "coffees", "roasters", "roaster", "roastery", "roasting", "roastworks", "co", "company", "lab", "labs",
-        "works", "the",
+        "works", "the", "drops", "llc", "inc", "ltd",
     ]
 
     /// Origins, varieties, processes and roast levels: a part of a line made
