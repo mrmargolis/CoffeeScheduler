@@ -9,6 +9,7 @@ struct BagSourcesSection: View {
     /// A photo's or page's tile was tapped: show its text to pick from.
     let onPickText: (BagSource) -> Void
     let onTakePhoto: () -> Void
+    @State private var asking = false
 
     var body: some View {
         Section {
@@ -16,6 +17,7 @@ struct BagSourcesSection: View {
                 StartPrompt(onTakePhoto: onTakePhoto)
             } else {
                 strip
+                if !intake.photos.isEmpty { askRow }
                 ForEach(intake.lastFill?.replaced ?? [], id: \.field) { replacement in
                     ReplacedRow(
                         replacement: replacement, now: intake.draft.value(replacement.field) ?? "", source: intake.lastSourceName
@@ -31,6 +33,17 @@ struct BagSourcesSection: View {
                 }
             }
         }
+    }
+
+    /// For a bag read badly, as a new roaster's often is.
+    private var askRow: some View {
+        Button {
+            asking = true
+        } label: {
+            Label("Not right? Ask Claude", systemImage: "sparkles").font(.subheadline.weight(.semibold))
+        }
+        .disabled(intake.status == .reading)
+        .sheet(isPresented: $asking) { AskAboutBagSheet(intake: intake) }
     }
 
     /// Read only from pages, which don't give the roast date or weight.
@@ -139,6 +152,8 @@ private struct SourceTile: View {
             }
             .frame(width: 52, height: 60)
             .background(Theme.raised, in: RoundedRectangle(cornerRadius: 10))
+        case .reply:
+            EmptyView()
         }
     }
 }

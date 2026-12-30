@@ -103,7 +103,7 @@ private struct SourceIcon: View {
             Image(systemName: source.symbol)
                 .font(.caption)
                 .foregroundStyle(Theme.text3)
-                .accessibilityLabel(source.isPhoto ? "From a photo" : "From the page")
+                .accessibilityLabel(source.origin)
         }
     }
 }

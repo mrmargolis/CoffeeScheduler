@@ -51,6 +51,20 @@ enum AddBagSamples {
         return intake
     }
 
+    /// Claude's reply, after the photos were read badly.
+    static func corrected() -> BagIntake {
+        let intake = BagIntake()
+        intake.fill(
+            draft([(.coffee, "Peach, Jasmine", .guessed), (.roaster, "Hambela", .guessed), (.country, "Ethiopia", .guessed)]),
+            from: photo(["COFFEE COLLECTIVE", "HAMBELA", "Peach, Jasmine", "ETHIOPIA · GUJI"]))
+        intake.correct(
+            with: draft([
+                (.coffee, "Hambela", .guessed), (.roaster, "Coffee Collective", .stated), (.country, "Ethiopia", .guessed),
+                (.region, "Guji", .guessed), (.notes, "Peach, Jasmine", .guessed),
+            ]))
+        return intake
+    }
+
     /// Between the front and the back.
     static func nextPhoto() -> some View {
         NextPhotoPrompt(photo: label(lines(["COFFEE COLLECTIVE", "HAMBELA"])), count: 1, onAnother: {}, onDone: {})
