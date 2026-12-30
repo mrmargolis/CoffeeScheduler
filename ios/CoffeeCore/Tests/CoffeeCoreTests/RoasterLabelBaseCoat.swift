@@ -4,7 +4,7 @@
 /// lot, process and variety together, and the farm, producer and place under
 /// the notes. Two from photos of bags, two from a photo in its shop.
 extension RoasterLabel {
-    static let baseCoat = [laguna, eliza, aloFaficho, kimatu]
+    static let baseCoat = [laguna, eliza, baseCoatBack, aloFaficho, kimatu]
 
     static let laguna = RoasterLabel(
         "Base Coat Laguna, photo", size: (2000, 1757),
@@ -35,6 +35,17 @@ extension RoasterLabel {
             .coffee: "Finca Eliza", .roaster: "Base Coat Coffee", .notes: "Raspberry, Hibiscus, Jasmine, Pillowy", .country: "Ecuador",
             .region: "Loja", .producer: "Bernie Uhe", .variety: "Green Tip Gesha", .process: "3x3 Washed",
         ])
+
+    /// The back, the same on each bag but for its weight and date: an
+    /// address, and no coffee.
+    static let baseCoatBack = RoasterLabel(
+        "Base Coat back, photo", size: (2000, 1757),
+        [
+            at(660, 564, 710, 58, "Base Coat Coffee LLC"), at(778, 662, 460, 38, "Roasted and packaged at:"),
+            at(848, 704, 312, 34, "1105 SE Main St.,"), at(780, 742, 460, 36, "Portland, OR, 97214, USA"),
+            at(694, 820, 636, 38, "100 grams (3.52oz) of roasted coffee"), at(741, 860, 536, 36, "Roasted: 12/18/2026, THCR06"),
+        ],
+        [.roaster: "Base Coat Coffee", .weight: "100", .roastDate: "2026-12-18"])
 
     static let aloFaficho = RoasterLabel(
         "Base Coat Alo Faficho, shop", size: (1500, 992),

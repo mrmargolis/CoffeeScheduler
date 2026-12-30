@@ -92,13 +92,13 @@ extension BagLabel {
 
     /// Whether `name` has a word printed only in the label's tasting notes
     /// ("Bare - Special Prep, Golden Raspberry" beside "golden raspberry ·
-    /// lemon sugar · lilac"), or is one of its labelled values ("Catimor").
+    /// lemon sugar · lilac") or address, or is one of its labelled values ("Catimor").
     private static func namesDetails(_ name: String, lines: [Line]) -> Bool {
         let roaster = roaster(in: lines, knownRoasters: [])
         let values = layout(of: lines, roaster: roaster).values
         if values.contains(where: { fold(lines[$0].text) == fold(name) }) { return true }
         let stacked = stackedNotes(in: lines, besides: roaster.lines.union(values))
-        let notesLines = Set(lines.indices.filter { stacked.contains($0) || notes(in: lines[$0].text) != nil })
+        let notesLines = Set(lines.indices.filter { stacked.contains($0) || notes(in: lines[$0].text) != nil || isAddress(lines[$0].text) })
         let words = { (indices: Set<Int>) in Set(indices.flatMap { wordSet(fold(lines[$0].text)) }) }
         let onlyInNotes = words(notesLines).subtracting(words(Set(lines.indices).subtracting(notesLines)))
         return !wordSet(fold(name)).isDisjoint(with: onlyInNotes)

@@ -19,6 +19,10 @@ extension BagLabel {
         if match.name == nil, let logo = logoOverHeading(in: lines) ?? drawnLogo(in: lines, knownRoasters: knownRoasters) {
             match = logo
         }
+        // "Thankfully Coffee LLC" is Thankfully Coffee
+        if let name = match.name, !knownRoasters.contains(name) {
+            match.name = name.replacingOccurrences(of: #"(?i),? (?:llc|inc|ltd)\.?$"#, with: "", options: .regularExpression)
+        }
         match.lines.formUnion(generic)
         return match
     }
@@ -47,7 +51,8 @@ extension BagLabel {
 
     private static func logo(spelling mark: String, in lines: [Line]) -> Set<Int>? {
         for index in lines.indices {
-            let text = letters(lines[index].text)
+            // "Base Coat Coffee LLC" on the back
+            let text = letters(searchName(lines[index].text))
             if text == mark { return [index] }
             if !text.isEmpty, mark.hasPrefix(text), let next = lineBelow(index, in: lines, within: 1), text + letters(lines[next].text) == mark {
                 return [index, next]
