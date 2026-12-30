@@ -72,6 +72,18 @@ public struct BagDraft: Equatable, Sendable {
         return draft
     }
 
+    /// This draft with every value `other` has, but where this one's was
+    /// typed: for a second reading asked for because this one looked wrong.
+    /// A blank never clears a value.
+    public func corrected(by other: BagDraft) -> BagDraft {
+        var draft = self
+        for field in BagField.allCases where other.has(field) && certainty[field] != .typed && other.value(field) != value(field) {
+            draft.copy(field, from: other)
+            draft.certainty[field] = other.certainty[field] ?? .guessed
+        }
+        return draft
+    }
+
     /// Whether this draft's notes or origin has every word of the other's,
     /// and more.
     func saysMore(than other: BagDraft, about field: BagField) -> Bool {

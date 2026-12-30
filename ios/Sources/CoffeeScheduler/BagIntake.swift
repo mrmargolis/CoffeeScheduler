@@ -2,7 +2,7 @@ import CoffeeCore
 import SwiftUI
 import UIKit
 
-/// A photo or page the bag being added was filled in from.
+/// A photo, page or AI's reply the bag being added was filled in from.
 struct BagSource: Identifiable {
     enum Kind: Equatable {
         /// A photo of the label, the right way up and no bigger than it needs
@@ -10,6 +10,8 @@ struct BagSource: Identifiable {
         case photo(UIImage, lines: [BagLabel.Line])
         /// The coffee's page, by its site, and its text a line at a time.
         case page(host: String, lines: [String])
+        /// What Claude made of the photos. Never a tile of its own.
+        case reply
     }
 
     let id = UUID()
@@ -20,13 +22,29 @@ struct BagSource: Identifiable {
     }
 
     /// The icon a field filled from it shows.
-    var symbol: String { isPhoto ? "camera" : "globe" }
+    var symbol: String {
+        switch kind {
+        case .photo: "camera"
+        case .page: "globe"
+        case .reply: "sparkles"
+        }
+    }
+
+    /// What VoiceOver says for the icon.
+    var origin: String {
+        switch kind {
+        case .photo: "From a photo"
+        case .page: "From the page"
+        case .reply: "From Claude"
+        }
+    }
 
     /// Its text, a line at a time, top to bottom.
     var lines: [String] {
         switch kind {
         case .photo(_, let lines): lines.map(\.text)
         case .page(_, let lines): lines
+        case .reply: []
         }
     }
 }
@@ -66,6 +84,13 @@ final class BagIntake {
     var canUndo: Bool { undoState != nil }
     var photos: [BagSource] { sources.filter(\.isPhoto) }
 
+    /// The photos themselves, in the order they were taken.
+    var images: [UIImage] {
+        sources.compactMap { source in
+            if case .photo(let image, _) = source.kind { image } else { nil }
+        }
+    }
+
     /// "photo 2", "the page": how the status line names the next source.
     func name(for kind: BagSource.Kind) -> String {
         switch kind {
@@ -74,6 +99,8 @@ final class BagIntake {
             return count == 1 ? "the photo" : "photo \(count)"
         case .page(let host, _):
             return host
+        case .reply:
+            return "Claude"
         }
     }
 
@@ -81,10 +108,24 @@ final class BagIntake {
     func fill(_ found: BagDraft, from kind: BagSource.Kind) {
         let source = BagSource(kind: kind)
         let name = name(for: kind)
-        undoState = Snapshot(draft: draft, sources: sources, fieldSources: fieldSources)
-        let (merged, fill) = draft.filling(with: found)
-        draft = merged
+        saveForUndo()
         sources.append(source)
+        apply(draft.filling(with: found), from: source, name: name)
+    }
+
+    /// Takes what Claude read off the photos over all but what was typed.
+    func correct(with found: BagDraft) {
+        saveForUndo()
+        apply(draft.correcting(with: found), from: BagSource(kind: .reply), name: name(for: .reply))
+    }
+
+    private func saveForUndo() {
+        undoState = Snapshot(draft: draft, sources: sources, fieldSources: fieldSources)
+    }
+
+    private func apply(_ change: (draft: BagDraft, fill: BagFill), from source: BagSource, name: String) {
+        let fill = change.fill
+        draft = change.draft
         for field in fill.filled + fill.replaced.map(\.field) { fieldSources[field] = source }
         lastFill = fill
         lastSourceName = name

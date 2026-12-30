@@ -108,6 +108,8 @@ final class ScreenshotTests: XCTestCase {
             ("18-add-bag-pick-text", AnyView(AddBagSamples.picker()), model),
             ("25-add-bag-next-photo", AnyView(AddBagSamples.nextPhoto()), model),
             ("26-add-bag-photos-differ", AnyView(AddBagView(intake: AddBagSamples.photosThatDiffer(), showsOrigin: false)), model),
+            ("27-ask-about-bag", AnyView(AskAboutBagSheet(intake: AddBagSamples.photos())), model),
+            ("28-add-bag-corrected", AnyView(AddBagView(intake: AddBagSamples.corrected())), model),
             ("19-beans-break", AnyView(BeansView()), withBreak),
             ("20-detail-break", AnyView(NavigationStack { BeanDetailView(beanID: "huila") }), withBreak),
             ("21-dial-in", AnyView(DialInView(cup: Self.slowCup)), model),

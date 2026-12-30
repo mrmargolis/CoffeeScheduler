@@ -55,6 +55,17 @@ extension BagDraft {
     /// This draft merged with `other`, and what that did.
     public func filling(with other: BagDraft) -> (draft: BagDraft, fill: BagFill) {
         let merged = merging(other)
+        return (merged, fill(to: merged, from: other))
+    }
+
+    /// This draft corrected by `other`, and what that did.
+    public func correcting(with other: BagDraft) -> (draft: BagDraft, fill: BagFill) {
+        let corrected = corrected(by: other)
+        return (corrected, fill(to: corrected, from: other))
+    }
+
+    /// What turned this draft into `merged`, given `other`.
+    private func fill(to merged: BagDraft, from other: BagDraft) -> BagFill {
         var fill = BagFill()
         for field in BagField.allCases {
             if merged.value(field) != value(field) {
@@ -69,7 +80,7 @@ extension BagDraft {
                 fill.differing.append(.init(field: field, value: value))
             }
         }
-        return (merged, fill)
+        return fill
     }
 
     /// Whether both guess at a detail and neither only says less. Not the
