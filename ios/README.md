@@ -209,15 +209,16 @@ that day. The picture is drawn when the share sheet asks for it
 (`ScheduleSnapshot`), from the same views the screens use, and CI saves
 examples with the screenshots.
 
-## Asking Claude about a bag
+## Asking AI about a bag
 
 Add a bag reads a label on the phone, which goes wrong most often on a
-roaster it hasn't seen. After a photo, **Not right? Ask Claude** has the
-Claude app read it instead:
+roaster it hasn't seen. After a photo, **Not right? Ask AI** has an AI
+app read it instead:
 
-1. **Share the photos** and pick Claude. All of the bag's photos go, with
-   instructions for the reply. Nothing is sent until you do this.
-2. Copy Claude's reply, or just the code block at the end of it, and paste it
+1. **Share the photos** to an AI app such as Claude or ChatGPT. All of the
+   bag's photos go, with instructions for the reply. Nothing is sent until
+   you do this.
+2. Copy the AI's reply, or just the code block at the end of it, and paste it
    back in the same sheet. It replaces everything but what you typed. What it
    replaced is listed with a **Keep old** button, and **Undo** takes it all
    back.

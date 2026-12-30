@@ -40,7 +40,7 @@ struct BagSourcesSection: View {
         Button {
             asking = true
         } label: {
-            Label("Not right? Ask Claude", systemImage: "sparkles").font(.subheadline.weight(.semibold))
+            Label("Not right? Ask AI", systemImage: "sparkles").font(.subheadline.weight(.semibold))
         }
         .disabled(intake.status == .reading)
         .sheet(isPresented: $asking) { AskAboutBagSheet(intake: intake) }

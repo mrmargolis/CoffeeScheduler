@@ -10,7 +10,7 @@ struct BagSource: Identifiable {
         case photo(UIImage, lines: [BagLabel.Line])
         /// The coffee's page, by its site, and its text a line at a time.
         case page(host: String, lines: [String])
-        /// What Claude made of the photos. Never a tile of its own.
+        /// What an AI made of the photos. Never a tile of its own.
         case reply
     }
 
@@ -35,7 +35,7 @@ struct BagSource: Identifiable {
         switch kind {
         case .photo: "From a photo"
         case .page: "From the page"
-        case .reply: "From Claude"
+        case .reply: "From the AI"
         }
     }
 
@@ -100,7 +100,7 @@ final class BagIntake {
         case .page(let host, _):
             return host
         case .reply:
-            return "Claude"
+            return "the AI's reply"
         }
     }
 
@@ -113,7 +113,7 @@ final class BagIntake {
         apply(draft.filling(with: found), from: source, name: name)
     }
 
-    /// Takes what Claude read off the photos over all but what was typed.
+    /// Takes what an AI read off the photos over all but what was typed.
     func correct(with found: BagDraft) {
         saveForUndo()
         apply(draft.correcting(with: found), from: BagSource(kind: .reply), name: name(for: .reply))

@@ -2,7 +2,7 @@ import CoffeeCore
 import SwiftUI
 import UIKit
 
-/// Ask Claude to read a bag the app read badly: send it the bag's photos,
+/// Ask an AI app to read a bag the app read badly: send it the bag's photos,
 /// then paste its reply, which corrects all but what was typed.
 struct AskAboutBagSheet: View {
     let intake: BagIntake
@@ -22,7 +22,7 @@ struct AskAboutBagSheet: View {
                 .listRowSeparatorTint(Theme.hairline)
             }
             .themedList()
-            .navigationTitle("Ask Claude")
+            .navigationTitle("Ask AI")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -49,7 +49,7 @@ struct AskAboutBagSheet: View {
         } header: {
             Text("1. Send the bag")
         } footer: {
-            Text("Pick Claude, then send. The instructions go with the photos; copy them only if an app leaves them out.")
+            Text("Pick an AI app like Claude or ChatGPT, then send. The instructions go with the photos; copy them only if an app leaves them out.")
         }
     }
 
@@ -66,7 +66,7 @@ struct AskAboutBagSheet: View {
         } header: {
             Text("2. Bring back the details")
         } footer: {
-            Text("Copy Claude's reply, or just the code block at the end of it. It replaces everything but what you typed, and you can undo it.")
+            Text("Copy the AI's reply, or just the code block at the end of it. It replaces everything but what you typed, and you can undo it.")
         }
     }
 
