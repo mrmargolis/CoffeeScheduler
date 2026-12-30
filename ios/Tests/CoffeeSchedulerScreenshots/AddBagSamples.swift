@@ -51,7 +51,7 @@ enum AddBagSamples {
         return intake
     }
 
-    /// Claude's reply, after the photos were read badly.
+    /// An AI's reply, after the photos were read badly.
     static func corrected() -> BagIntake {
         let intake = BagIntake()
         intake.fill(
